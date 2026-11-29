@@ -276,7 +276,9 @@ public class KordonContractsTest {
         for (int d = 0; d < 3; d++) s.step();
         int farm = KordonBalance.CONTRACT_RAID_FARM;
         int owner = s.nodes.get(farm).owner;
-        long foodBefore = s.nodes.get(farm).depot.get(Good.FOOD);
+        // Э2-23: ферма — основная база Одиночек, еда базы лежит на складе фракции (не точки)
+        Stock farmFood = s.factions.get(owner).baseNode == farm ? s.factions.get(owner).stock : s.nodes.get(farm).depot;
+        long foodBefore = farmFood.get(Good.FOOD);
         long banditFood = s.factions.get(ZoneScenario.BANDITS).stock.get(Good.FOOD);
         Contract raid = new Contract(900100, Contract.Type.RAID_NODE, ZoneScenario.BANDITS);
         raid.node = farm; raid.qty = owner; raid.created = s.day; raid.deadline = s.day + 20; raid.difficulty = 1;
@@ -285,11 +287,11 @@ public class KordonContractsTest {
         s.contracts.raidedFarm(s, farm, "test");
         ck(raid.status == Contract.Status.DONE, "налёт закрыт при удачном налёте: " + raid.status.ru);
         ck(s.nodes.get(farm).owner == owner, "владелец фермы не сменился");
-        ck(s.nodes.get(farm).depot.get(Good.FOOD) < foodBefore, "у фермы убыло еды");
+        ck(farmFood.get(Good.FOOD) < foodBefore, "у фермы убыло еды");
         ck(s.factions.get(ZoneScenario.BANDITS).stock.get(Good.FOOD) > banditFood, "бандиты получили еду");
 
         // пустая ферма: налёт не берёт еду «из воздуха» и ничего не создаёт на складе бандитов (карточка 022)
-        s.nodes.get(farm).depot.take(Good.FOOD, s.nodes.get(farm).depot.get(Good.FOOD));
+        farmFood.take(Good.FOOD, farmFood.get(Good.FOOD));
         long emptyBanditFood = s.factions.get(ZoneScenario.BANDITS).stock.get(Good.FOOD);
         Contract empty = new Contract(900101, Contract.Type.RAID_NODE, ZoneScenario.BANDITS);
         empty.node = farm; empty.qty = owner; empty.created = s.day; empty.deadline = s.day + 20; empty.difficulty = 1;

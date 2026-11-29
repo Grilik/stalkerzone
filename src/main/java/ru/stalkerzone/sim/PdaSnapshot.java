@@ -91,7 +91,11 @@ public final class PdaSnapshot {
         for (Convoy c : s.logistics.convoys)
             sb.append(squadLine(s, c.owner, c.kind.ru, c.guards + c.troops, c.route, c.leg, c.daysLeft));
         for (Node n : s.nodes) {
-            if (n.owner < 0) continue;
+            if (n.owner < 0) {
+                // Э2-23: нейтральная база-поселение — население отдельно от гарнизонов (NodePopulation.neutral)
+                if (s.isNeutralBase(n.id)) sb.append("U\t").append(n.id).append('\t').append(NodePopulation.neutral(s, n)).append('\n');
+                continue;
+            }
             int pop = n.owner < s.factions.size() ? NodePopulation.number(s, s.factions.get(n.owner), n) : 0;
             sb.append("U\t").append(n.id).append('\t').append(pop).append('\n');
         }

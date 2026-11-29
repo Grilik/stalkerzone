@@ -33,7 +33,7 @@ public final class Simulation {
     };
 
     /** Версия формата сохранения. Менять только вместе с чтением старых версий в {@link #load}. */
-    public static final int SAVE_VERSION = 27; // v27 (Э2-21): связи ведущих и зависимых групп (секция-хвост после групп); состав без секции — из сценария
+    public static final int SAVE_VERSION = 28; // v28 (Э2-23): нейтральные базы-поселения (секция-хвост после связей); состав без секции — из сценария
 
     public final long seed;
     public int day;
@@ -156,6 +156,8 @@ public final class Simulation {
     public final GroupRelations groupRelations = new GroupRelations();
     /** Э2-21: связи «ведущая → зависимая» группа Кордона; состав задаёт сценарий. */
     public final List<GroupLink> groupLinks = new ArrayList<>();
+    /** Э2-23: нейтральные базы-поселения (третий вид базы); состав задаёт сценарий. Узел ничей для фракций. */
+    public final List<NeutralBase> neutralBases = new ArrayList<>();
 
     Random rng = new Random();
 
@@ -1230,13 +1232,26 @@ public final class Simulation {
     /** Может ли на этом узле быть логово (не выход, не база, не запрещён сценарием). */
     private boolean lairAllowed(int nodeId) {
         if (isAnyBase(nodeId)) return false;
+        if (isNeutralBase(nodeId)) return false; // Э2-23: на нейтральной базе логово не заводится
         for (int e : lairExits) if (e == nodeId) return false;
         for (int f : lairForbidden) if (f == nodeId) return false;
         return true;
     }
 
-    /** Захват запрещён сценарием (выходы за карту, логовища). */
+    /** Э2-23: нейтральная база-поселение на узле; null — узел не нейтральная база. */
+    public NeutralBase neutralBaseAt(int nodeId) {
+        for (NeutralBase nb : neutralBases) if (nb.node == nodeId) return nb;
+        return null;
+    }
+
+    /** Э2-23: узел — нейтральная база (принадлежит поселению, не фракции). */
+    public boolean isNeutralBase(int nodeId) {
+        return neutralBaseAt(nodeId) != null;
+    }
+
+    /** Захват запрещён сценарием (выходы за карту, логовища) или узел — нейтральная база (Э2-23). */
     public boolean noCapture(int nodeId) {
+        if (isNeutralBase(nodeId)) return true;
         for (int c : lairNoCapture) if (c == nodeId) return true;
         return false;
     }
@@ -1743,6 +1758,7 @@ public final class Simulation {
         if (day % 3 == 0) world.scientistsOrder(this, scientists(), rng);
         resolveWars();
         people.daily(this, rng);
+        for (NeutralBase nb : neutralBases) nb.daily(this); // Э2-23: день нейтральной базы (своя случайность, после людей)
         politics.daily(this, rng);
         contracts.daily(this, rng);
         for (Faction f : factions) {
@@ -2767,6 +2783,11 @@ public final class Simulation {
             out[Good.MATERIALS.ordinal()] += b.haveMat;
             out[Good.PARTS.ordinal()] += b.haveParts;
         }
+        // Э2-23: касса и склад нейтральной базы + кошель постояльцев физически лежат в мире
+        for (NeutralBase nb : neutralBases) {
+            for (int i = 0; i < G; i++) out[i] += nb.stock.qty[i] + nb.purse.qty[i];
+            money += nb.stock.money + nb.purse.money;
+        }
         money += logistics.totals(out);
         money += contracts.escrowTotal();
         contracts.escrowGoods(out);
@@ -3021,6 +3042,9 @@ public final class Simulation {
                 Convoy c = logistics.convoys.get(i);
                 if (c.forGroup != null) { out.writeInt(i); out.writeUTF(c.forGroup); }
             }
+            // v28 (Э2-23): нейтральные базы-поселения — секция-хвост после связей и адресатов конвоев
+            out.writeInt(neutralBases.size());
+            for (NeutralBase nb : neutralBases) nb.write(out);
             out.flush();
             return Base64.getEncoder().encodeToString(bos.toByteArray());
         } catch (IOException e) {
@@ -3167,6 +3191,8 @@ public final class Simulation {
             if (version < 26 && Scenarios.isKordon(scenario)) return reset(scenario, seed, version);
             // v27 (Э2-21): секция связей — Кордон, как при каждой смене версии, начинается заново с тем же сидом
             if (version < 27 && Scenarios.isKordon(scenario)) return reset(scenario, seed, version);
+            // v28 (Э2-23): нейтральная база деревни (владелец-поселение) — Кордон начинается заново с тем же сидом
+            if (version < 28 && Scenarios.isKordon(scenario)) return reset(scenario, seed, version);
             // v11: кустарное, прототипы и снаряжение с Большой земли (три новых товара в конце списка)
             Good.readCount = version >= 11 ? Good.ALL.length : 7;
             Simulation sim = Scenarios.create(scenario, seed);
@@ -3355,6 +3381,12 @@ public final class Simulation {
                     String fg = in.readUTF();
                     if (idx >= 0 && idx < sim.logistics.convoys.size()) sim.logistics.convoys.get(idx).forGroup = fg;
                 }
+            }
+            // v28 (Э2-23): нейтральные базы; у старых сохранений секции нет — состав из сценария
+            // (Кордон прежних версий пересоздан выше, Зона нейтральных баз не имеет)
+            if (version >= 28) {
+                int nn = in.readInt();
+                for (int i = 0; i < nn && i < sim.neutralBases.size(); i++) sim.neutralBases.get(i).read(in);
             }
             // Э8-10: снимок книги мутантов — по загруженным логовам (счётчики пришли из сохранения)
             sim.mutantCensus.clear();

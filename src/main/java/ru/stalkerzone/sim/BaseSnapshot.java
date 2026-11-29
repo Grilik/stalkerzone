@@ -24,6 +24,9 @@ public final class BaseSnapshot {
     public static String build(Simulation s, int node) {
         if (s == null || node < 0 || node >= s.nodes.size()) return "";
         Node n = s.nodes.get(node);
+        // Э2-23: нейтральная база-поселение — снимок жителей и кассы базы, не фракции
+        NeutralBase nb = s.neutralBaseAt(node);
+        if (nb != null) return neutral(s, n, nb);
         if (n.owner < 0 || n.owner >= s.factions.size()) return "";
         Faction f = s.factions.get(n.owner);
         StringBuilder sb = new StringBuilder();
@@ -50,6 +53,42 @@ public final class BaseSnapshot {
         for (int i = from; i < journal.size(); i++) {
             sb.append("J\t").append(clean(journal.get(i))).append('\n');
         }
+        return sb.toString();
+    }
+
+    /** Э2-23: снимок нейтральной базы-поселения: обзор, жители (роли, дежурные, постояльцы), склад, журнал. */
+    private static String neutral(Simulation s, Node n, NeutralBase nb) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("O\t").append(n.id).append('\t').append(clean(n.name)).append('\t').append(n.owner).append('\t')
+                .append(NodePopulation.neutral(s, n)).append('\t').append(n.housing).append('\t')
+                .append(nb.stock.money).append("\tNEUTRAL\n");
+        // постоянные жители: старший, торговец, медик, техник, повар
+        String[][] res = {
+                {"Старший деревни", "старший", "закон и касса"},
+                {nb.traderName, "торговец", "бункер, скупка и продажа"},
+                {"Медик", "медик", "медпункт"},
+                {"Техник", "техник", "мастерская"},
+                {"Повар", "повар", "кухня"}
+        };
+        for (String[] p : res) {
+            sb.append("R\t").append(clean(p[0])).append('\t').append(p[1]).append("\t—\t").append(p[2]).append("\t100\n");
+        }
+        for (int i = 0; i < nb.guards; i++) {
+            sb.append("R\t").append("Дежурный ").append(i + 1).append("\tдежурный\t—\tвышка, ворота, обход\t100\n");
+        }
+        for (NeutralBase.Lodger l : nb.lodgers) {
+            sb.append("R\t").append(clean(l.name)).append("\tпостоялец\t—\tночлег\t100\n");
+        }
+        for (Building b : s.buildingsAt(n.id)) {
+            sb.append("B\t").append(b.type.name()).append('\t').append(b.level).append('\t').append(Building.MAX_LEVEL).append('\n');
+        }
+        for (Good g : Good.ALL) {
+            sb.append("S\t").append(g.name()).append('\t').append(nb.stock.get(g)).append('\n');
+        }
+        List<String> journal = new ArrayList<>();
+        for (String ev : s.events) if (ev.contains(n.name)) journal.add(ev);
+        int from = Math.max(0, journal.size() - 10);
+        for (int i = from; i < journal.size(); i++) sb.append("J\t").append(clean(journal.get(i))).append('\n');
         return sb.toString();
     }
 

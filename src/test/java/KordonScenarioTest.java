@@ -32,7 +32,8 @@ public class KordonScenarioTest {
         NodeType[] types = {NodeType.BASE, NodeType.BASE, NodeType.BASE, NodeType.OUTPOST, NodeType.RUINS, NodeType.BASE,
                 NodeType.OUTPOST, NodeType.ANOMALY, NodeType.BASE, NodeType.RUINS, NodeType.SETTLEMENT, NodeType.BASE, NodeType.OUTPOST,
                 NodeType.RUINS, NodeType.RUINS, NodeType.RUINS, NodeType.RUINS, NodeType.RUINS, NodeType.RUINS};
-        int[] owners = {ZoneScenario.LONERS, ZoneScenario.TRADERS, ZoneScenario.MILITARY, -1, -1, ZoneScenario.BANDITS, -1, -1,
+        // Э2-23: деревня новичков (узел 0) — нейтральная база-поселение, не фракция (owner < 0)
+        int[] owners = {-1, ZoneScenario.TRADERS, ZoneScenario.MILITARY, -1, -1, ZoneScenario.BANDITS, -1, -1,
                 ZoneScenario.MILITARY, -1, ZoneScenario.LONERS, ZoneScenario.BANDITS, -1,
                 -1, -1, -1, -1, -1, -1};
         int[] xs = {0, -4, 6, 8, 20, 33, 58, 13, 27, 43, 21, 23, 24, 24, 8, 26, 42, 35, 28};

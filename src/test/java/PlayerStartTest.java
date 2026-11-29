@@ -25,8 +25,11 @@ public class PlayerStartTest {
         ck(PlayerStart.respawnNode(s, bandits) == base, "во фракции — на её главной базе");
         ck(s.nodes.get(base).name.equals("АТП"), "база бандитов — АТП");
 
-        // у одиночек главная база — деревня (тот же узел появления)
-        ck(PlayerStart.respawnNode(s, ZoneScenario.LONERS) == s.spawnNode, "одиночки возрождаются в деревне");
+        // Э2-23: основная база одиночек — Свиноферма; деревня новичков — нейтральный хаб (не их база)
+        int lonBase = s.factions.get(ZoneScenario.LONERS).baseNode;
+        ck(s.nodes.get(lonBase).name.equals("Свиноферма"), "главная база одиночек — Свиноферма");
+        ck(PlayerStart.respawnNode(s, ZoneScenario.LONERS) == lonBase, "одиночки возрождаются на Свиноферме");
+        ck(s.nodes.get(s.spawnNode).owner < 0, "деревня новичков — нейтральная база, не фракция");
 
         // база потеряна — деревня
         s.nodes.get(base).owner = -1;
