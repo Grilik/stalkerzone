@@ -2864,6 +2864,7 @@ public final class Simulation {
         }
         long expMoney = initialMoney + ledger.moneyMinted - ledger.moneyBurned;
         if (expMoney != money) sb.append("Деньги: ожидали ").append(expMoney).append(", по факту ").append(money).append('\n');
+        sb.append(people.registry.auditBook(this)); // Э6-01-К3: книга населения
         return sb.toString();
     }
 
