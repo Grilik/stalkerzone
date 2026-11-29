@@ -46,6 +46,17 @@ public final class NodePopulation {
         return num;
     }
 
+    /**
+     * Э2-23: население нейтральной базы-поселения (жители + дежурные + постояльцы) — отдельно от
+     * гарнизонов группировок ({@link #number}). 0 — узел не нейтральная база. Не смешивается с
+     * гарнизонами: владелец-поселение не фракция, {@link #number} на таком узле даёт 0.
+     */
+    public static int neutral(Simulation s, Node n) {
+        if (s == null || n == null) return 0;
+        NeutralBase nb = s.neutralBaseAt(n.id);
+        return nb == null ? 0 : nb.population();
+    }
+
     /** Максимальный уровень построек узла (0, если построек нет). */
     private static int maxBuildingLevel(Simulation s, Node n) {
         int lvl = 0;

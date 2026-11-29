@@ -20,7 +20,9 @@ public class BaseSnapshotTest {
         Simulation s = Scenarios.create("kordon", 2);
         for (int d = 0; d < 15; d++) s.step();
         Node v = s.nodes.get(0);
-        Faction lon = s.factions.get(v.owner);
+        // Э2-23: деревня — нейтральная база-поселение; снимок жителей и кассы базы, не фракции
+        NeutralBase nb = s.neutralBaseAt(0);
+        ck(nb != null && v.owner < 0, "деревня — нейтральная база, не фракция");
         String snap = BaseSnapshot.build(s, 0);
         Map<String, List<String[]>> by = new HashMap<>();
         for (String line : snap.split("\n")) {
@@ -32,15 +34,15 @@ public class BaseSnapshotTest {
         ck(o.size() == 1, "одна строка обзора O");
         if (o.size() == 1 && o.get(0).length >= 8) {
             String[] p = o.get(0);
-            ck(p[1].equals("0") && p[2].equals(v.name) && Integer.parseInt(p[3]) == v.owner, "O: узел, название, владелец");
-            ck(Integer.parseInt(p[4]) == NodePopulation.number(s, lon, v), "O: людей = NodePopulation.number (" + p[4] + ")");
+            ck(p[1].equals("0") && p[2].equals(v.name) && Integer.parseInt(p[3]) == v.owner, "O: узел, название, владелец-поселение");
+            ck(Integer.parseInt(p[4]) == NodePopulation.neutral(s, v), "O: людей = NodePopulation.neutral (" + p[4] + ")");
             ck(Integer.parseInt(p[5]) == v.housing, "O: максимум = жильё узла (" + p[5] + ")");
-            ck(Long.parseLong(p[6]) == lon.stock.money, "O: касса = деньги группировки");
-            ck(!p[7].isBlank(), "O: фаза группировки");
+            ck(Long.parseLong(p[6]) == nb.stock.money, "O: касса = деньги базы");
+            ck(!p[7].isBlank(), "O: фаза (NEUTRAL)");
         } else ck(false, "O: 8 полей");
 
-        int roster = s.people.of(lon.id).size();
-        ck(r.size() == roster && roster > 0, "жителей R столько же, сколько в ростере одиночек (" + r.size() + " из " + roster + ")");
+        int roster = nb.residents() + nb.guards + nb.lodgers.size();
+        ck(r.size() == roster && roster > 0, "жителей R = жители + дежурные + постояльцы (" + r.size() + " из " + roster + ")");
         boolean rOk = true;
         for (String[] p : r) {
             if (p.length < 6) { rOk = false; continue; }
@@ -55,14 +57,14 @@ public class BaseSnapshotTest {
         for (String[] p : st) {
             Good g = null;
             for (Good x : Good.ALL) if (x.name().equals(p[1])) g = x;
-            if (g == null || p.length < 3 || Long.parseLong(p[2]) != lon.stock.get(g)) sOk = false;
+            if (g == null || p.length < 3 || Long.parseLong(p[2]) != nb.stock.get(g)) sOk = false;
         }
-        ck(sOk, "S: id товара (Good.name) и количество как на складе группировки");
+        ck(sOk, "S: id товара (Good.name) и количество как на складе базы");
         ck(j.size() <= 10, "журнал J — не больше 10 строк (" + j.size() + ")");
         boolean jOk = true;
-        for (String[] p : j) if (p.length < 2 || !(p[1].contains(v.name) || p[1].contains(lon.name)) || !s.events.contains(p[1])) jOk = false;
-        ck(jOk, "J: события симуляции про эту базу или её группировку");
-        ck(BaseSnapshot.build(s, 12).isEmpty() || s.nodes.get(12).owner >= 0, "у ничьего узла снимок пустой");
+        for (String[] p : j) if (p.length < 2 || !p[1].contains(v.name) || !s.events.contains(p[1])) jOk = false;
+        ck(jOk, "J: события симуляции про эту базу");
+        ck(BaseSnapshot.build(s, 12).isEmpty() || s.nodes.get(12).owner >= 0, "у ничьего узла без базы снимок пустой");
         System.out.println(f == 0 ? "Все проверки пройдены" : "ПРОВАЛОВ: " + f);
         System.exit(f > 0 ? 1 : 0);
     }

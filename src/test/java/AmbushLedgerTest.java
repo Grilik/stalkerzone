@@ -68,6 +68,22 @@ public class AmbushLedgerTest {
         return m;
     }
 
+    /**
+     * Э2-23: изоляция сцены — убрать курьерские караваны Торговцев, вернув груз и деньги в кассу
+     * бункера (перенос, audit пуст). Основная база Одиночек — Свиноферма, симуляция сама шлёт
+     * курьера к Одиночкам; без очистки courierTo берёт его вместо тестового.
+     */
+    static void clearCouriers(Simulation s) {
+        Faction tr = s.traders();
+        Node hub = s.nodes.get(tr.baseNode);
+        for (Caravan c : new java.util.ArrayList<>(s.caravans)) {
+            if (c.owner != tr.id) continue;
+            for (Good g : Good.ALL) Stock.move(c.cargo, hub.market, g, c.cargo.get(g));
+            Stock.moveMoney(c.cargo, hub.market, c.cargo.money);
+            s.caravans.remove(c);
+        }
+    }
+
     // ------------------------------------------------------------------ 1. засада: 70% добыча + 30% сожжено
 
     static void ambushBurnsRemainder() {
@@ -198,6 +214,7 @@ public class AmbushLedgerTest {
 
     static void courierAmbushedContract() {
         Simulation s = setup(17);
+        clearCouriers(s);
         Faction buyer = s.factions.get(ZoneScenario.LONERS), bandits = s.factions.get(ZoneScenario.BANDITS);
         Caravan c = courier(s, buyer);
         Contract k = ambushContract(s, bandits, buyer);
@@ -218,6 +235,7 @@ public class AmbushLedgerTest {
 
     static void courierAmbushedFailed() {
         Simulation s = setup(18);
+        clearCouriers(s);
         Faction buyer = s.factions.get(ZoneScenario.LONERS), bandits = s.factions.get(ZoneScenario.BANDITS);
         Contract k = ambushContract(s, bandits, buyer);
         long bandits0 = bandits.stock.money, total0 = s.totalMoney();

@@ -21,7 +21,7 @@ public class SaveResetTest {
     }
 
     public static void main(String[] a) {
-        ck(Simulation.SAVE_VERSION == 27, "SAVE_VERSION = 27");
+        ck(Simulation.SAVE_VERSION == 28, "SAVE_VERSION = 28");
         Simulation s = Scenarios.create("kordon", 7);
         for (int d = 0; d < 10; d++) s.step();
         String data = s.save();
@@ -45,6 +45,10 @@ public class SaveResetTest {
         // Э2-21 (v27): секция связей — прежний Кордон начинается заново с тем же сидом
         Simulation gl = Simulation.load(withVersion(data, 26));
         ck(gl.resetFromVersion == 26 && gl.day == 0, "версия 26 на Кордоне: пересоздана, resetFromVersion = 26");
+
+        // Э2-23 (v28): нейтральная база деревни — прежний Кордон начинается заново с тем же сидом
+        Simulation nb = Simulation.load(withVersion(data, 27));
+        ck(nb.resetFromVersion == 27 && nb.day == 0, "версия 27 на Кордоне: пересоздана, resetFromVersion = 27");
 
         Simulation z = Scenarios.create("zone", 3);
         for (int d = 0; d < 3; d++) z.step();

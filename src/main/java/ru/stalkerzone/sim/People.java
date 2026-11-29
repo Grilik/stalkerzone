@@ -142,6 +142,17 @@ public final class People {
         return out;
     }
 
+    /**
+     * Э2-23: вольные сталкеры, годные в дежурные нейтральной базы (здоровые, без группировки).
+     * Дежурные базы — из вольных по очереди (docs/spec/neutral-bases.md §2); пока пул пуст (до Э6-02),
+     * база считает дежурных данными поселения, а этот список — источник имён и смены по очереди.
+     */
+    public List<Person> freeDutyPool() {
+        List<Person> out = new ArrayList<>();
+        for (Person p : roster) if (p.faction == Person.NONE && p.injury == 0) out.add(p);
+        return out;
+    }
+
     public Person leader(int faction) {
         for (Person p : roster) if (p.faction == faction && p.role == Person.Role.LEADER) return p;
         return null;

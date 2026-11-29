@@ -385,7 +385,11 @@ public final class ContractBoard {
 
     /** Склад, с которого налёт берёт еду: сам узел, а для базы бандитов — их общий склад (карточка 022). */
     private Stock farmDepot(Simulation s, Faction bandits, int node) {
-        return node == bandits.baseNode ? bandits.stock : s.nodes.get(node).depot;
+        if (node == bandits.baseNode) return bandits.stock;
+        Node n = s.nodes.get(node);
+        // Э2-23: если узел — главная база владельца, еда лежит на складе фракции, а не точки
+        if (n.owner >= 0 && s.factions.get(n.owner).baseNode == node) return s.factions.get(n.owner).stock;
+        return n.depot;
     }
 
     /** Чужая ферма для налёта Бандитов: сперва Свиноферма, иначе любой чужой узел с farmCap (карточка 021). */

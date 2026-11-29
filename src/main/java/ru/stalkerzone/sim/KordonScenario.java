@@ -83,7 +83,10 @@ public final class KordonScenario {
 
         Node village = node(nodes, "Деревня новичков", NodeType.BASE, 0, 0);
         village.existingBuildings = true;
-        village.farmCap = 45; village.partsCap = 10; village.artifactCap = 3; village.housing = 55;
+        // Э2-23: нейтральная база-поселение. Еда и вода только привозные (docs/spec/neutral-bases.md §4,
+        // решение 15.11): своей добычи у поселения нет (farmCap/partsCap/artifactCap = 0), еду возит
+        // караван через Южный блокпост. Ночлег — лимит базы. Добыча Одиночек сохранена на Свиноферме.
+        village.farmCap = 0; village.partsCap = 0; village.artifactCap = 0; village.housing = 20;
         village.defense = 18;
 
         Node bunker = node(nodes, "Бункер Сидоровича", NodeType.BASE, -4, -1);
@@ -130,7 +133,9 @@ public final class KordonScenario {
 
         Node farm = node(nodes, "Свиноферма", NodeType.SETTLEMENT, 21, -42);
         farm.existingBuildings = true;
-        farm.farmCap = 45; farm.housing = 20; farm.defense = 22;
+        // Э2-23: Свиноферма — основная база Одиночек (решение 17.11). Деревня стала нейтральным хабом;
+        // ёмкость и добыча Одиночек сохранены на ферме в прежнем суммарном объёме (деревня+ферма).
+        farm.farmCap = 90; farm.partsCap = 10; farm.artifactCap = 3; farm.housing = 75; farm.defense = 22;
 
         Node farPost = node(nodes, "Дальний блокпост", NodeType.BASE, 23, -81);
         farPost.existingBuildings = true;
@@ -215,7 +220,8 @@ public final class KordonScenario {
         g.build();
 
         // baseNode непустых фракций; пустые фракции получают 0, чтобы их ИИ не падал на разыменовании
-        int[] baseNodes = {VILLAGE, 0, 0, ATP, 0, SOUTH_POST, 0, 0, 0, 0, BUNKER};
+        // Э2-23 (решение 17.11): основная база Одиночек — Свиноферма, деревня новичков — нейтральный хаб
+        int[] baseNodes = {FARM, 0, 0, ATP, 0, SOUTH_POST, 0, 0, 0, 0, BUNKER};
         int[] members = {LONER_MEMBERS, 0, 0, BANDIT_MEMBERS, 0, MILITARY_MEMBERS, 0, 0, 0, 0, 5};
         List<Faction> factions = ZoneScenario.factions(baseNodes, members);
 
@@ -251,7 +257,8 @@ public final class KordonScenario {
 
         double[][] h = ZoneScenario.hostility();
 
-        village.owner = ZoneScenario.LONERS;
+        // Э2-23: деревня новичков принадлежит поселению, не фракции — owner остаётся ничьим (< 0),
+        // владелец-поселение задаётся записью NeutralBase ниже; узел исключён из захвата (noCapture).
         farm.owner = ZoneScenario.LONERS;
         // карточка 066: без войны элеватор — застава одиночек (в полной войне остаётся ничейным)
         if (!war) elevator.owner = ZoneScenario.LONERS;
@@ -321,6 +328,19 @@ public final class KordonScenario {
             n.cashReserve = KordonBalance.TRADER_CASH_RESERVE;
             n.mainlandRevenue = KordonBalance.TRADER_MAINLAND_INCOME;
         }
+
+        // Э2-23: деревня новичков — нейтральная база-поселение (третий вид базы). Касса и склад базы,
+        // кошель постояльцев и стартовые запасы входят в initialMoney/initialGoods (finishSetup ниже).
+        // Дежурные и постояльцы — данные поселения; пул вольных наполнит Э6-02. Договор защиты
+        // «деревня ← Свиноферма» задан связью Э2-21 (kordonLinks), не дублируется.
+        NeutralBase villageBase = new NeutralBase(VILLAGE, village.name);
+        villageBase.traderNode = BUNKER;
+        villageBase.stock.money = 5000;
+        villageBase.purse.money = 4000;
+        villageBase.stock.add(Good.FOOD, 60);
+        villageBase.stock.add(Good.AMMO, 40);
+        villageBase.stock.add(Good.MEDS, 20);
+        sim.neutralBases.add(villageBase);
 
         // v16 (карточка 005): шлюз Большой земли и выходы
         sim.gatewayNode = KordonBalance.GATEWAY_NODE;

@@ -50,13 +50,13 @@ public class PdaSquadsTest {
         ck(targetOk, "цель отряда — последний узел маршрута");
         ck(posOk, "отряд стоит на текущем отрезке маршрута");
 
-        Faction lon = s.factions.get(ZoneScenario.LONERS);
+        // Э2-23: деревня — нейтральная база, население = NodePopulation.neutral (отдельно от гарнизонов)
         boolean village = false;
-        for (String[] p : u) if (p.length >= 3 && p[1].equals("0") && Integer.parseInt(p[2]) == NodePopulation.number(s, lon, s.nodes.get(0))) village = true;
-        ck(village, "строка U деревни: население = NodePopulation.number");
-        int owned = 0;
-        for (Node n : s.nodes) if (n.owner >= 0) owned++;
-        ck(u.size() == owned, "строк U — по одной на занятый узел (" + u.size() + " из " + owned + ")");
+        for (String[] p : u) if (p.length >= 3 && p[1].equals("0") && Integer.parseInt(p[2]) == NodePopulation.neutral(s, s.nodes.get(0))) village = true;
+        ck(village, "строка U деревни: население = NodePopulation.neutral");
+        int owned = 0, neutral = 0;
+        for (Node n : s.nodes) { if (n.owner >= 0) owned++; if (s.isNeutralBase(n.id)) neutral++; }
+        ck(u.size() == owned + neutral, "строк U — по одной на занятый узел и нейтральную базу (" + u.size() + " из " + (owned + neutral) + ")");
         System.out.println(f == 0 ? "Все проверки пройдены" : "ПРОВАЛОВ: " + f);
         System.exit(f > 0 ? 1 : 0);
     }
