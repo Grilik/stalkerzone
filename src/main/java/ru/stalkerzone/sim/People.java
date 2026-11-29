@@ -234,7 +234,7 @@ public final class People {
 
     /** Именной сталкер выбыл: если это лидер, власть переходит к преемнику. */
     void personDied(Simulation s, Faction f, Person x, String how) {
-        registry.deathPerson(s, x.id); // Э6-01-К2: гибель именного — запись мертва
+        registry.deathPerson(s, x.id, how); // Э6-01-К2/К13: гибель именного — запись мертва, наследство
         if (x.role == Person.Role.LEADER || x.role == Person.Role.DEPUTY) {
             s.log("«" + f.name + "»: " + how + " " + x.role.ru + " " + x.name);
         }
