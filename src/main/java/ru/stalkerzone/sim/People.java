@@ -234,7 +234,7 @@ public final class People {
 
     /** Именной сталкер выбыл: если это лидер, власть переходит к преемнику. */
     void personDied(Simulation s, Faction f, Person x, String how) {
-        registry.deathPerson(x.id); // Э6-01-К2: гибель именного — запись мертва
+        registry.deathPerson(s, x.id); // Э6-01-К2: гибель именного — запись мертва
         if (x.role == Person.Role.LEADER || x.role == Person.Role.DEPUTY) {
             s.log("«" + f.name + "»: " + how + " " + x.role.ru + " " + x.name);
         }
@@ -352,7 +352,7 @@ public final class People {
                 s.ledger.moneyBurned += cashOut;
             }
             f.members -= leaving;
-            registry.leftFaction(f.id, leaving); // Э6-01-К2: отток из Зоны — записи пропадают без вести
+            registry.leftFaction(s, f.id, leaving); // Э6-01-К2: отток из Зоны — записи пропадают без вести
             int foodOut = Math.min(f.stock.get(Good.FOOD), leaving * 2);
             if (foodOut > 0) {
                 f.stock.qty[Good.FOOD.ordinal()] -= foodOut;
@@ -498,7 +498,7 @@ public final class People {
                 d = Math.min(d, f.members - 8);
                 for (int i = 0; i < d; i++) {
                     f.members--;
-                    registry.leftFaction(f.id, 1); // Э6-01-К2: дезертир — запись пропала без вести
+                    registry.leftFaction(s, f.id, 1); // Э6-01-К2: дезертир — запись пропала без вести
                     deserted++;
                     Walker w = new Walker();
                     w.deserter = true;

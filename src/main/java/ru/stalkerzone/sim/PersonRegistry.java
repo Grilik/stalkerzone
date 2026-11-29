@@ -51,6 +51,13 @@ public final class PersonRegistry {
         public int bornDay;
         /** Ссылка на именного Person ростера (People.nextId); −1 — анонимный боец-счётчик. */
         public int personRef = -1;
+        /**
+         * Э6-01-К3: терминальное состояние (мёртв/пропал) выставлено сверкой {@link PersonRegistry#sync}, а не
+         * реальным событием. Синтетическая гибель — учётное сведение счётчиков, не смерть: К13
+         * (наследование) не даёт по ней наследства и worldLoot. Реальная гибель из People.personDied
+         * и реальный уход из фракции помечены false.
+         */
+        public boolean exitBySync = false;
 
         Record(long personId, int faction, String group, Person.Role role, State state, int node, int bornDay) {
             this.personId = personId;
@@ -70,6 +77,8 @@ public final class PersonRegistry {
     private final Map<Integer, Record> linked = new HashMap<>();
     private long nextId = 1;
     private Random nameRnd;
+    /** Э6-01-К3: книга населения начата — первая сверка зафиксировала начальное население. */
+    private boolean bookStarted = false;
 
     /** Сколько PersonId выдано (монотонно, не переиспользуется). */
     public long issued() { return nextId - 1; }
@@ -91,6 +100,41 @@ public final class PersonRegistry {
         return n;
     }
 
+    /** Э6-01-К3: всего живых записей — сумма по живым состояниям (левая часть инварианта книги). */
+    public int aliveTotal() {
+        int n = 0;
+        for (Record r : records) if (r.alive()) n++;
+        return n;
+    }
+
+    // ------------------------------------------------------------------ книга населения (К3)
+
+    private void bookArrived(Simulation s) { if (bookStarted) s.ledger.populationArrived++; }
+    private void bookDied(Simulation s) { if (bookStarted) s.ledger.populationDied++; }
+    private void bookLeft(Simulation s) { if (bookStarted) s.ledger.populationLeft++; }
+
+    /**
+     * Э6-01-К3: сверка книги населения. Пустая строка — расхождений нет (или книга ещё не начата).
+     * При расхождении называет живую сумму и раскладку по состояниям.
+     */
+    public String auditBook(Simulation s) {
+        if (!bookStarted) return "";
+        long alive = 0;
+        long[] byState = new long[State.values().length];
+        for (Record r : records) {
+            byState[r.state.ordinal()]++;
+            if (r.alive()) alive++;
+        }
+        Ledger l = s.ledger;
+        long expected = l.populationInitial + l.populationArrived - l.populationLeft - l.populationDied;
+        if (alive == expected) return "";
+        StringBuilder sb = new StringBuilder();
+        sb.append("книга населения: ожидали ").append(expected).append(", живых ").append(alive).append(" — ");
+        for (State st : State.values()) sb.append(st.ru).append(':').append(byState[st.ordinal()]).append(' ');
+        sb.append('\n');
+        return sb.toString();
+    }
+
     // ------------------------------------------------------------------ хуки People
 
     /** Рождение именного: запись связана с Person ростера (вызывается из People.create). */
@@ -102,12 +146,16 @@ public final class PersonRegistry {
         r.personRef = p.id;
         records.add(r);
         linked.put(p.id, r);
+        bookArrived(s);
     }
 
-    /** Гибель именного: запись мертва (вызывается из People.personDied). */
-    void deathPerson(int personRef) {
+    /** Гибель именного: запись мертва (вызывается из People.personDied). Реальная гибель, не сверка. */
+    void deathPerson(Simulation s, int personRef) {
         Record r = linked.get(personRef);
-        if (r != null && r.alive()) r.state = State.DEAD;
+        if (r != null && r.alive()) {
+            r.state = State.DEAD;
+            bookDied(s);
+        }
     }
 
     /** Пополнение анонимными бойцами-счётчиками (People.join, People.reinforcements). */
@@ -119,11 +167,12 @@ public final class PersonRegistry {
                     + People.LAST[rnd(s).nextInt(People.LAST.length)];
             r.nickname = nick;
             records.add(r);
+            bookArrived(s);
         }
     }
 
-    /** Уход из фракции (дезертирство, отток в People): n анонимных записей пропадают без вести. */
-    void leftFaction(int faction, int n) {
+    /** Уход из фракции (дезертирство, отток в People): n анонимных записей пропадают без вести. Реальный уход. */
+    void leftFaction(Simulation s, int faction, int n) {
         for (int k = 0; k < n; k++) {
             Record best = null;
             for (Record r : records) {
@@ -132,6 +181,7 @@ public final class PersonRegistry {
             }
             if (best == null) break;
             best.state = State.MISSING;
+            bookLeft(s);
         }
     }
 
@@ -154,7 +204,11 @@ public final class PersonRegistry {
                 r.personRef = p.id;
                 records.add(r);
                 linked.put(p.id, r);
+                bookArrived(s);
+            } else if (r.state == State.MISSING) {
+                bookArrived(s); // пропавший именной вернулся в население
             }
+            r.exitBySync = false;
             r.faction = p.faction;
             r.role = p.role;
             r.name = p.name;
@@ -162,9 +216,14 @@ public final class PersonRegistry {
             r.group = null;
             r.state = p.injury > 0 ? State.WOUNDED : State.NODE;
         }
-        // 2. именные записи, чьи Person покинули ростер → мёртв (страховка к хуку personDied)
+        // 2. именные записи, чьи Person покинули ростер → мёртв (страховка к хуку personDied).
+        // Это выравнивание счётчиков (синтетическая гибель), не реальная смерть из People.personDied.
         for (Record r : records) {
-            if (r.personRef >= 0 && r.alive() && !rosterById.containsKey(r.personRef)) r.state = State.DEAD;
+            if (r.personRef >= 0 && r.alive() && !rosterById.containsKey(r.personRef)) {
+                r.state = State.DEAD;
+                r.exitBySync = true;
+                bookDied(s);
+            }
         }
 
         // 3. распределение именных по группам фракции: вместимость = Group.members
@@ -197,6 +256,8 @@ public final class PersonRegistry {
                 } else {
                     r.state = State.MISSING;
                     r.group = null;
+                    r.exitBySync = true;
+                    bookLeft(s);
                 }
             }
         }
@@ -245,15 +306,34 @@ public final class PersonRegistry {
                     r.nickname = nick;
                     records.add(r);
                     anon.add(r);
+                    bookArrived(s);
                 }
                 if (anon.size() > need) {
                     anon.sort((a, b) -> Long.compare(b.personId, a.personId));
-                    while (anon.size() > need) anon.remove(0).state = State.DEAD;
+                    while (anon.size() > need) {
+                        Record r = anon.remove(0);
+                        r.state = State.DEAD;
+                        r.exitBySync = true;
+                        bookDied(s);
+                    }
                 }
             }
         }
         // нераспределённые анонимные, которым не хватило места → мёртв (излишек популяции)
-        for (Record r : unassigned) r.state = State.DEAD;
+        for (Record r : unassigned) {
+            r.state = State.DEAD;
+            r.exitBySync = true;
+            bookDied(s);
+        }
+
+        // Э6-01-К3: книга населения. Зомбировано — отдельный счёт (люди в пути без записей).
+        // Начальное фиксируется один раз на первой сверке (реестр теневой, создаётся в первый день);
+        // далее каждый переход рождения/гибели/ухода уже учтён хуками и шагами выше.
+        s.ledger.populationZombified = s.people.zombified;
+        if (!bookStarted) {
+            s.ledger.populationInitial = aliveTotal();
+            bookStarted = true;
+        }
     }
 
     /** Сверка для теста/оператора: пустая строка — расхождений нет. */

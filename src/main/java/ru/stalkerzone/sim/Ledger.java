@@ -28,6 +28,20 @@ public final class Ledger {
     /** Э8-10 (К16): книга мутантов — сколько родилось и погибло за историю мира. Отдельная книга: в инвариант audit() не входит. */
     public long mutantsBorn;
     public long mutantsDied;
+    /**
+     * Э6-01 (К3): книга населения — теневая книга реестра людей. Как и реестр, в сохранение не входит
+     * до шага переключения счётчиков (SAVE_VERSION не поднимается). Инвариант:
+     * Σ живых записей = populationInitial + populationArrived − populationLeft − populationDied.
+     * Мёртвые и пропавшие записи — архив, в живую сумму не входят. Зомбировано — отдельный счёт
+     * (люди в пути не получают записей), в инвариант не входит. Синтетические гибели выравнивания
+     * sync входят в populationDied как учётное сведение, но помечены на записи (Record.exitBySync)
+     * и не порождают наследство/worldLoot (К13).
+     */
+    public long populationInitial;
+    public long populationArrived;
+    public long populationLeft;
+    public long populationDied;
+    public long populationZombified;
 
     public void write(DataOutputStream out) throws IOException {
         for (long[] a : new long[][] {created, destroyed, imported, exported}) {
