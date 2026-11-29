@@ -2,7 +2,7 @@
  "meta": {
   "version": 2,
   "created": "2026-11-18T21:35:31.064074",
-  "updated": "2026-11-29T12:58:11+03:00",
+  "updated": "2026-11-29T13:08:37+03:00",
   "source_files": [
    "docs/requirements.json",
    "docs/roadmap.md",
@@ -57,8 +57,10 @@
    "source": "§4, §5",
    "proof": "`world/xray/*`; лог ПТ-1: `l01_escape` 894 797 байт, 189 714 вокселей; П-31.10, П-05.11",
    "next_action": "Э0-19 метрики реального уровня",
-   "linked_tasks": [],
-   "updated": "2026-11-24T14:20:39+03:00",
+   "linked_tasks": [
+    "А47"
+   ],
+   "updated": "2026-11-29T13:08:37+03:00",
    "migrated_from": "requirements.json",
    "notes": "24.11 миграция: статус перенесён из requirements.json (DONE_TESTED → GAME_VERIFIED). Основание — отметка плейтеста ПТ-1 или ПТ-2, см. requirements.json."
   },
@@ -73,8 +75,10 @@
    "source": "§5; `stalker-mod-whole-map.md`",
    "proof": "v1.15–1.17, файлы в папке игры; выключено (`kordon` по умолчанию)",
    "next_action": "после «Малого Кордона»",
-   "linked_tasks": [],
-   "updated": "2026-11-18T21:35:31.064102",
+   "linked_tasks": [
+    "А47"
+   ],
+   "updated": "2026-11-29T13:08:37+03:00",
    "migrated_from": "requirements.json"
   },
   {
@@ -212,9 +216,12 @@
    "source": "карточка 003, 012",
    "proof": "`sim/Crossings`, `Gate`, `BridgePost`; `CrossingsTest`, `GateTest`",
    "next_action": "Связь с Э2-04 снята 24.11 как ошибочная при миграции: требование о симуляции (sim/Crossings, Gate, BridgePost), подтверждено CrossingsTest и GateTest, к постройке в мире отношения не имеет. Открытой задачи не требует.",
-   "linked_tasks": [],
-   "updated": "2026-11-18T21:35:31.064119",
-   "migrated_from": "requirements.json"
+   "linked_tasks": [
+    "Э2-07"
+   ],
+   "updated": "2026-11-29T13:08:37+03:00",
+   "migrated_from": "requirements.json",
+   "notes": "27.11 Покрытие: sim/Crossings, Gate, BridgePost; CrossingsTest, GateTest. Прежняя задача Э2-04 снята решением 15.11 (Кордон не копируем 1:1), преемник — Э2-07."
   },
   {
    "id": "R-WLD-13",
@@ -3019,7 +3026,8 @@
    "original_status": null,
    "linked_requirements": [
     "R-WLD-09",
-    "R-WLD-10"
+    "R-WLD-10",
+    "R-WLD-12"
    ],
    "depends_on": [
     "Э2-13",
@@ -3027,7 +3035,7 @@
    ],
    "pr_number": null,
    "merge_commit": null,
-   "updated": "2026-11-18T21:35:31.064858",
+   "updated": "2026-11-29T13:08:37+03:00",
    "migrated_from": "roadmap.md"
   },
   {
@@ -5166,6 +5174,21 @@
    "linked_requirements": [],
    "notes": "27.11 найдено на ревью PR #240: без bash скрипт берёт запасной список (205 файлов), в нём нет пакетов container/mutant/world.golden/client/economy — компиляция падает 94 ошибками. С bash — 102/102. Список должен совпадать с CI (требование самого скрипта).",
    "updated": "2026-11-27T21:39:36+03:00"
+  },
+  {
+   "id": "А47",
+   "type": "task",
+   "title": "Архивное покрытие: импорт уровней оригинала .szl (заморожен решением 15.11)",
+   "assignee": "штаб",
+   "status": "ACCEPTED",
+   "linked_requirements": [
+    "R-WLD-03",
+    "R-WLD-04"
+   ],
+   "pr_number": null,
+   "notes": "27.11 Карточка-владелец для осиротевших требований R-WLD-03 и R-WLD-04. Код есть и подтверждён: world/xray/* (LevelRegion, XrayPlacer, XrayTerrain), лог ПТ-1 — l01_escape 894797 байт, 189714 вокселей; остальные 18 уровней v1.15-v1.17, выключены (kordon по умолчанию). Импорт .szl и площадки-плато заморожены решением пользователя 15.11 (код не удаляем), основа мира — TheZone. Новых работ карточка не содержит; статус ACCEPTED, а не TESTS_PASSED — PR нет (правило А42). Возобновление — только отдельным решением пользователя.",
+   "acceptance_note": "Покрытие подтверждено proof требований и логом ПТ-1; работа заморожена 15.11.",
+   "updated": "2026-11-29T13:08:37+03:00"
   }
  ]
 }

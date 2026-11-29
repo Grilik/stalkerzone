@@ -3,7 +3,7 @@
 Сгенерировано из docs/project-tasks.json. Руками не править:
 измените реестр и запустите python tools/registry/gen.py
 
-Состояние реестра: 2026-11-29T12:58:11+03:00
+Состояние реестра: 2026-11-29T13:08:37+03:00
 
 Вставлять в новый чат вместе с DECISIONS.md и RULES.md.
 При вопросах об ID — ещё docs/01-IDS.md.
@@ -23,9 +23,9 @@
 
 ## Состояние
 
-Сущностей 327: требований 132, задач 193.
+Сущностей 328: требований 132, задач 194.
 
-PLANNED 138 · TESTS_PASSED 105 · GAME_VERIFIED 32 · IN_PROGRESS 30 · DEFERRED 11 · REJECTED 6 · ACCEPTED 3 · NEW 2
+PLANNED 138 · TESTS_PASSED 105 · GAME_VERIFIED 32 · IN_PROGRESS 30 · DEFERRED 11 · REJECTED 6 · ACCEPTED 4 · NEW 2
 
 | Этап | Закрыто | Всего |
 |---|---|---|
