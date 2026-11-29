@@ -3393,6 +3393,9 @@ public final class Simulation {
             sim.mutantCensus.clear();
             for (Lair l : sim.lairs) sim.mutantCensus.put(l, l.mutantCount());
             sim.recalcPassDanger();
+            // Э6-01-К13: теневой реестр не сохраняется — перестраиваем его из загруженных счётчиков,
+            // чтобы гибели первого дня после загрузки находили записи (наследование детерминировано).
+            sim.people.registry.sync(sim);
             return sim;
         } catch (IOException e) {
             throw new IllegalStateException("Не удалось загрузить состояние Зоны", e);

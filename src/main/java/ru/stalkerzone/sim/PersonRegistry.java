@@ -3,6 +3,7 @@ package ru.stalkerzone.sim;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -59,6 +60,20 @@ public final class PersonRegistry {
          */
         public boolean exitBySync = false;
 
+        // ------------------------------------------------------------------ К13: трофеи и смерть (тень)
+        /**
+         * Хабар победителя/мародёра (трофеи): единицы по товарам. Тень, в сохранение не входит до шага 5–6.
+         * Это витрина «сколько унёс»; наследство при гибели считается от склада фракции (физический источник),
+         * а не от этих теневых трофеев — поэтому сохранение/загрузка детерминированы.
+         */
+        public final long[] goods = new long[Good.ALL.length];
+        /** Деньги при себе (трофеи, рубли). Тень. */
+        public long money;
+        /** День реальной гибели (−1 — запись не умирала реальной смертью; синтетика сверки остаётся −1). */
+        public int deathDay = -1;
+        /** Причина реальной гибели (null — нет записи о смерти; синтетика сверки не даёт записи). */
+        public String deathCause;
+
         Record(long personId, int faction, String group, Person.Role role, State state, int node, int bornDay) {
             this.personId = personId;
             this.faction = faction;
@@ -73,7 +88,52 @@ public final class PersonRegistry {
         public boolean alive() { return state != State.DEAD && state != State.MISSING; }
     }
 
+    /** К13: сколько единиц хабара унесёт победитель (остальное ляжет «на поле»). */
+    public static final int CARRY_MAX = 20;
+    /** К13: мёртвая запись доступна 60 дней, затем сворачивается в архив (id, имя, день, причина). */
+    public static final int ARCHIVE_DAYS = 60;
+    /** Хабар при себе: расходники, которые сталкер носит с собой (без снаряжения — оно фракционное). */
+    private static final Good[] CARRY_GOODS = {Good.FOOD, Good.AMMO, Good.PARTS, Good.MEDS};
+    /** Личный тайник: только FOOD/PARTS/MEDS (наследство группе не заводит патроны/снаряжение извне). */
+    private static final Good[] STASH_GOODS = {Good.FOOD, Good.PARTS, Good.MEDS};
+
+    /** К13: куча «на поле» узла — вещи и деньги погибшего без победителя (г-П3: без таймера уничтожения). */
+    public static final class FieldLoot {
+        public int node;
+        public final long[] goods = new long[Good.ALL.length];
+        public long money;
+        public int day;
+        public long personId;
+
+        FieldLoot(int node, long[] goods, long money, int day, long personId) {
+            this.node = node;
+            this.money = money;
+            this.day = day;
+            this.personId = personId;
+            System.arraycopy(goods, 0, this.goods, 0, goods.length);
+        }
+    }
+
+    /** К13: архив мёртвой записи старше 60 дней — только id, имя, день и причина. */
+    public static final class Archive {
+        public final long personId;
+        public final String name;
+        public final int day;
+        public final String cause;
+
+        Archive(long personId, String name, int day, String cause) {
+            this.personId = personId;
+            this.name = name;
+            this.day = day;
+            this.cause = cause;
+        }
+    }
+
     public final List<Record> records = new ArrayList<>();
+    /** К13: кучи на поле — теневая деталь счёта «в мире» (Ledger.worldLoot подключится на шаге 5–6). */
+    public final List<FieldLoot> fieldLoot = new ArrayList<>();
+    /** К13: архив свёрнутых мёртвых записей. Тень, не сохраняется. */
+    public final List<Archive> archive = new ArrayList<>();
     private final Map<Integer, Record> linked = new HashMap<>();
     private long nextId = 1;
     private Random nameRnd;
@@ -144,17 +204,156 @@ public final class PersonRegistry {
         r.name = p.name;
         r.nickname = nickOf(p.name);
         r.personRef = p.id;
+        seedMoney(s, r, p); // К13: деньги при себе (тень; не трогают кассу фракции)
         records.add(r);
         linked.put(p.id, r);
         bookArrived(s);
     }
 
-    /** Гибель именного: запись мертва (вызывается из People.personDied). Реальная гибель, не сверка. */
-    void deathPerson(Simulation s, int personRef) {
+    /** К13: стартовые деньги именного — детерминированно от (seed, id, joined), всё это в сохранении. */
+    private static void seedMoney(Simulation s, Record r, Person p) {
+        r.money = new Random(s.seed * 1_000_003L + p.id * 31L + p.joined).nextInt(40);
+    }
+
+    /**
+     * Гибель именного: запись мертва (вызывается из People.personDied). Реальная гибель, не сверка.
+     * К13: только реальная гибель даёт наследство, кучу «на поле» и запись о смерти (день, причина).
+     */
+    void deathPerson(Simulation s, int personRef, String how) {
         Record r = linked.get(personRef);
         if (r != null && r.alive()) {
             r.state = State.DEAD;
+            r.deathDay = s.day;
+            r.deathCause = how;
             bookDied(s);
+            inherit(s, r);
+        }
+    }
+
+    /**
+     * К13: наследование вещей реальной гибели. Личный тайник — другу (Э6-08 ещё нет), иначе группе
+     * (на склад базы, приход через {@code imported}). Хабар и деньги при себе — победителю (сколько
+     * унесёт, {@link #CARRY_MAX}) или «на поле» узла (теневая куча {@link FieldLoot}; счёт
+     * {@code Ledger.worldLoot} подключится с секцией сохранения на шаге 5–6). Ничего не уничтожается:
+     * {@code destroyed} не растёт, сумма вещей и денег в системе сохраняется.
+     */
+    private void inherit(Simulation s, Record dead) {
+        // Вещи погибшего — доля склада фракции (физический источник, как npcLoot). Детерминированно
+        // от (seed, day, personId) — воспроизводимо после загрузки (всё это в сохранении). Кассу фракции
+        // не трогаем: деньги при себе — теневые (иначе плата за вступление и маршруты новичков плывут).
+        Faction f = dead.faction >= 0 && dead.faction < s.factions.size() ? s.factions.get(dead.faction) : null;
+        long[] kit = new long[Good.ALL.length];
+        if (f != null) {
+            Random rr = new Random(s.seed * 1_000_003L + s.day * 31L + dead.personRef);
+            for (Good g : CARRY_GOODS) kit[g.ordinal()] = f.stock.take(g, rr.nextInt(3));
+            for (Good g : Good.ALL) s.ledger.exported[g.ordinal()] += kit[g.ordinal()];
+        }
+
+        // 1. личный тайник — другу (Э6-08 ещё нет), иначе группе: половина припасов на склад базы.
+        // Возврат в склад учитывается как imported (нетто из склада уходит только «унесённое»).
+        Stock heir = heirStock(s, dead);
+        long[] carry = kit.clone();
+        if (heir != null) {
+            for (Good g : STASH_GOODS) {
+                int n = (int) (kit[g.ordinal()] / 2);
+                if (n > 0) {
+                    heir.add(g, n);
+                    s.ledger.imported[g.ordinal()] += n;
+                    carry[g.ordinal()] -= n;
+                }
+            }
+        }
+
+        // 2. унесённое — победителю (сколько унесёт, CARRY_MAX) или «на поле» узла.
+        // Деньги при себе (тень) — целиком победителю, иначе на поле.
+        long money = dead.money;
+        dead.money = 0;
+        Record winner = winnerAt(s, dead);
+        long fieldMoney = money;
+        if (winner != null) {
+            winner.money += money; // теневые трофеи победителя (витрина, не источник наследства)
+            fieldMoney = 0;
+            int room = CARRY_MAX;
+            for (Good g : Good.ALL) {
+                if (room <= 0) break;
+                int take = (int) Math.min(carry[g.ordinal()], room);
+                winner.goods[g.ordinal()] += take;
+                carry[g.ordinal()] -= take;
+                room -= take;
+            }
+        }
+        // остаток — «на поле» узла: без таймера (г-П3), найдут мародёры в фоне или игрок.
+        // Куча — теневая деталь реестра (как и реестр, не сохраняется до шага 5–6); счёт «в мире»
+        // (Ledger.worldLoot) подключится вместе с секцией сохранения, чтобы не расходиться с загрузкой.
+        long fieldGoods = 0;
+        for (Good g : Good.ALL) fieldGoods += carry[g.ordinal()];
+        if (fieldGoods > 0 || fieldMoney > 0) {
+            fieldLoot.add(new FieldLoot(dead.node, carry, fieldMoney, s.day, dead.personId));
+        }
+    }
+
+    /** Победитель: живой именной на узле погибшего с наибольшим боем (детерминированно, без случайности). */
+    private Record winnerAt(Simulation s, Record dead) {
+        Record best = null;
+        int bestCombat = -1;
+        for (Record r : records) {
+            if (r == dead || !r.alive() || r.personRef < 0 || r.node != dead.node) continue;
+            Person p = s.people.byId(r.personRef);
+            int combat = p == null ? 0 : p.combat;
+            if (combat > bestCombat || (combat == bestCombat && best != null && r.personId > best.personId)) {
+                best = r;
+                bestCombat = combat;
+            }
+        }
+        return best;
+    }
+
+    /** Мародёр: живой именной на узле кучи с наибольшей жадностью (детерминированно). */
+    private Record marauderAt(Simulation s, int node) {
+        Record best = null;
+        double bestGreed = -2;
+        for (Record r : records) {
+            if (!r.alive() || r.personRef < 0 || r.node != node) continue;
+            Person p = s.people.byId(r.personRef);
+            double greed = p == null ? 0 : p.greed;
+            if (greed > bestGreed || (greed == bestGreed && best != null && r.personId > best.personId)) {
+                best = r;
+                bestGreed = greed;
+            }
+        }
+        return best;
+    }
+
+    /** Склад наследника тайника: группа погибшего, иначе фракция, иначе вольные. */
+    private static Stock heirStock(Simulation s, Record dead) {
+        if (dead.group != null) for (Group g : s.groups) if (dead.group.equals(g.id)) return g.stock;
+        if (dead.faction >= 0 && dead.faction < s.factions.size()) return s.factions.get(dead.faction).stock;
+        Group free = freeGroup(s);
+        return free != null ? free.stock : null;
+    }
+
+    /**
+     * К13: ежедневное обслуживание (в конце сверки). Реальные мёртвые записи старше {@link #ARCHIVE_DAYS}
+     * сворачиваются в архив (id, имя, день, причина); синтетические гибели сверки не архивируются и
+     * записи о смерти не имеют. Лежащее на поле (старше дня) забирают мародёры в фоне — в свой хабар.
+     */
+    void maintenance(Simulation s) {
+        for (Iterator<Record> it = records.iterator(); it.hasNext(); ) {
+            Record r = it.next();
+            if (r.deathDay >= 0 && s.day - r.deathDay > ARCHIVE_DAYS) {
+                archive.add(new Archive(r.personId, r.name, r.deathDay, r.deathCause));
+                if (r.personRef >= 0) linked.remove(r.personRef);
+                it.remove();
+            }
+        }
+        for (Iterator<FieldLoot> it = fieldLoot.iterator(); it.hasNext(); ) {
+            FieldLoot fl = it.next();
+            if (fl.day >= s.day) continue; // упавшее сегодня не трогаем в тот же день
+            Record m = marauderAt(s, fl.node);
+            if (m == null) continue;
+            for (Good g : Good.ALL) m.goods[g.ordinal()] += fl.goods[g.ordinal()];
+            m.money += fl.money;
+            it.remove();
         }
     }
 
@@ -202,6 +401,7 @@ public final class PersonRegistry {
             if (r == null || r.state == State.DEAD) {
                 r = new Record(nextId++, p.faction, null, p.role, State.NODE, baseOf(s, p.faction), s.day);
                 r.personRef = p.id;
+                seedMoney(s, r, p); // К13: перестроение после загрузки — те же деньги (seed, id, joined)
                 records.add(r);
                 linked.put(p.id, r);
                 bookArrived(s);
@@ -334,6 +534,7 @@ public final class PersonRegistry {
             s.ledger.populationInitial = aliveTotal();
             bookStarted = true;
         }
+        maintenance(s); // К13: архив мёртвых записей и мародёры на поле
     }
 
     /** Сверка для теста/оператора: пустая строка — расхождений нет. */
