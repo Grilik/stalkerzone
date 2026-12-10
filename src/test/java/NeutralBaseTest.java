@@ -182,6 +182,6 @@ public class NeutralBaseTest {
                 "база восстановлена: касса, кошель, дежурные, постояльцы");
         s.step(30); l.step(30);
         ck(s.save().equals(l.save()), "после загрузки симуляция идёт так же (30 дней)");
-        ck(Simulation.SAVE_VERSION == 28, "SAVE_VERSION = 28");
+        ck(Simulation.SAVE_VERSION == 29, "SAVE_VERSION = 29");
     }
 }

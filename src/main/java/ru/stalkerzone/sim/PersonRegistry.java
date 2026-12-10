@@ -1,5 +1,12 @@
 package ru.stalkerzone.sim;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -13,7 +20,8 @@ import java.util.Random;
  * (long, не переиспользуется), именем и кличкой, группой, ролью, ровно одним состоянием и позицией
  * (узел + сектор). Реестр ведётся параллельно счётчикам {@link Faction#members} / {@link Group#members}
  * и ничего не решает: создание записей детерминированно от {@code simSeed}, случайность симуляции
- * ({@code Simulation.rng}) не затрагивается, в сохранение реестр не входит (теневой режим).
+ * ({@code Simulation.rng}) не затрагивается. А49 (v29): реестр сохраняется секцией-хвостом
+ * ({@link #write}/{@link #read}); переключение счётчиков на реестр — А50.
  *
  * <p>Сверка каждый день ({@link #sync}): число живых записей группы равно {@code Group.members},
  * сумма по фракции равна {@code Faction.members}. Именные сталкеры ({@link People#roster}) связаны
@@ -23,8 +31,8 @@ import java.util.Random;
  * {@link Faction#killMembers(Simulation, int, String)} с причиной и числом (А48); прочую разницу
  * счётчиков покрывает ежедневная сверка.
  *
- * <p>К3 (книга населения) и К13 (смерть и наследование вещей) — отдельные карточки; переключение
- * счётчиков на реестр и секция сохранения — отдельный PR (Э6-01, шаг 5–6).
+ * <p>К3 (книга населения) и К13 (смерть и наследование вещей) — отдельные карточки; секция
+ * сохранения — А49 (v29), переключение счётчиков на реестр — А50.
  */
 public final class PersonRegistry {
     /** Ровно одно состояние записи (г2, г-П4). */
@@ -63,7 +71,7 @@ public final class PersonRegistry {
 
         // ------------------------------------------------------------------ К13: трофеи и смерть (тень)
         /**
-         * Хабар победителя/мародёра (трофеи): единицы по товарам. Тень, в сохранение не входит до шага 5–6.
+         * Хабар победителя/мародёра (трофеи): единицы по товарам. Тень; сохраняется с А49 (v29).
          * Это витрина «сколько унёс»; наследство при гибели считается от склада фракции (физический источник),
          * а не от этих теневых трофеев — поэтому сохранение/загрузка детерминированы.
          */
@@ -131,9 +139,9 @@ public final class PersonRegistry {
     }
 
     public final List<Record> records = new ArrayList<>();
-    /** К13: кучи на поле — теневая деталь счёта «в мире» (Ledger.worldLoot подключится на шаге 5–6). */
+    /** К13: кучи на поле — теневая деталь счёта «в мире» (Ledger.worldLoot подключится с А50); сохраняются с А49. */
     public final List<FieldLoot> fieldLoot = new ArrayList<>();
-    /** К13: архив свёрнутых мёртвых записей. Тень, не сохраняется. */
+    /** К13: архив свёрнутых мёртвых записей. Сохраняется с А49 (v29). */
     public final List<Archive> archive = new ArrayList<>();
     private final Map<Integer, Record> linked = new HashMap<>();
     private long nextId = 1;
@@ -235,7 +243,7 @@ public final class PersonRegistry {
      * К13: наследование вещей реальной гибели. Личный тайник — другу (Э6-08 ещё нет), иначе группе
      * (на склад базы, приход через {@code imported}). Хабар и деньги при себе — победителю (сколько
      * унесёт, {@link #CARRY_MAX}) или «на поле» узла (теневая куча {@link FieldLoot}; счёт
-     * {@code Ledger.worldLoot} подключится с секцией сохранения на шаге 5–6). Ничего не уничтожается:
+     * {@code Ledger.worldLoot} подключится с А50). Ничего не уничтожается:
      * {@code destroyed} не растёт, сумма вещей и денег в системе сохраняется.
      *
      * <p>А48: рядовой (анонимный) даёт теневые трофеи и кучу «на поле», но склад и касса фракции
@@ -296,8 +304,8 @@ public final class PersonRegistry {
             }
         }
         // остаток — «на поле» узла: без таймера (г-П3), найдут мародёры в фоне или игрок.
-        // Куча — теневая деталь реестра (как и реестр, не сохраняется до шага 5–6); счёт «в мире»
-        // (Ledger.worldLoot) подключится вместе с секцией сохранения, чтобы не расходиться с загрузкой.
+        // Куча сохраняется вместе с реестром (А49, v29); счёт «в мире» (Ledger.worldLoot)
+        // подключится с А50, чтобы не расходиться с загрузкой.
         long fieldGoods = 0;
         for (Good g : Good.ALL) fieldGoods += carry[g.ordinal()];
         if (fieldGoods > 0 || fieldMoney > 0) {
@@ -608,6 +616,130 @@ public final class PersonRegistry {
             if (r.state == null) sb.append("запись ").append(r.personId).append(" без состояния\n");
         }
         return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ сохранение (А49, v29)
+
+    /**
+     * А49 (v29): секция-хвост сохранения — записи реестра с трофеями, книга населения, кучи на поле
+     * и архив. Пишется после существующих секций; середина потока не меняется.
+     */
+    void write(Simulation s, DataOutputStream out) throws IOException {
+        out.writeLong(nextId);
+        out.writeBoolean(bookStarted);
+        // состояние генератора имён: продолжение после загрузки не расходится с непрерывным прогоном
+        ByteArrayOutputStream rb = new ByteArrayOutputStream();
+        ObjectOutputStream ro = new ObjectOutputStream(rb);
+        ro.writeObject(rnd(s));
+        ro.flush();
+        byte[] rndState = rb.toByteArray();
+        out.writeInt(rndState.length);
+        out.write(rndState);
+        out.writeInt(records.size());
+        for (Record r : records) {
+            out.writeLong(r.personId);
+            writeStr(out, r.name);
+            writeStr(out, r.nickname);
+            out.writeInt(r.faction);
+            writeStr(out, r.group);
+            out.writeInt(r.role.ordinal());
+            out.writeInt(r.state.ordinal());
+            out.writeInt(r.node);
+            out.writeInt(r.sector);
+            out.writeInt(r.bornDay);
+            out.writeInt(r.personRef);
+            out.writeBoolean(r.exitBySync);
+            for (long v : r.goods) out.writeLong(v);
+            out.writeLong(r.money);
+            out.writeInt(r.deathDay);
+            writeStr(out, r.deathCause);
+        }
+        s.ledger.writePopulation(out);
+        out.writeInt(fieldLoot.size());
+        for (FieldLoot fl : fieldLoot) {
+            out.writeInt(fl.node);
+            for (long v : fl.goods) out.writeLong(v);
+            out.writeLong(fl.money);
+            out.writeInt(fl.day);
+            out.writeLong(fl.personId);
+        }
+        out.writeInt(archive.size());
+        for (Archive ar : archive) {
+            out.writeLong(ar.personId);
+            writeStr(out, ar.name);
+            out.writeInt(ar.day);
+            writeStr(out, ar.cause);
+        }
+    }
+
+    /** А49 (v29): чтение секции реестра; связи с ростером восстанавливаются по personRef. */
+    void read(Simulation s, DataInputStream in) throws IOException {
+        nextId = in.readLong();
+        bookStarted = in.readBoolean();
+        byte[] rndState = new byte[in.readInt()];
+        in.readFully(rndState);
+        try {
+            nameRnd = (Random) new ObjectInputStream(new ByteArrayInputStream(rndState)).readObject();
+        } catch (ClassNotFoundException e) {
+            throw new IOException(e);
+        }
+        records.clear();
+        linked.clear();
+        int n = in.readInt();
+        for (int i = 0; i < n; i++) {
+            long personId = in.readLong();
+            String name = readStr(in);
+            String nickname = readStr(in);
+            int faction = in.readInt();
+            String group = readStr(in);
+            Person.Role role = Person.Role.values()[in.readInt()];
+            State state = State.values()[in.readInt()];
+            int node = in.readInt();
+            int sector = in.readInt();
+            int bornDay = in.readInt();
+            Record r = new Record(personId, faction, group, role, state, node, bornDay);
+            r.name = name;
+            r.nickname = nickname;
+            r.sector = sector;
+            r.personRef = in.readInt();
+            r.exitBySync = in.readBoolean();
+            for (int k = 0; k < r.goods.length; k++) r.goods[k] = in.readLong();
+            r.money = in.readLong();
+            r.deathDay = in.readInt();
+            r.deathCause = readStr(in);
+            records.add(r);
+            if (r.personRef >= 0) linked.put(r.personRef, r);
+        }
+        s.ledger.readPopulation(in);
+        fieldLoot.clear();
+        int fn = in.readInt();
+        for (int i = 0; i < fn; i++) {
+            int node = in.readInt();
+            long[] goods = new long[Good.ALL.length];
+            for (int k = 0; k < goods.length; k++) goods[k] = in.readLong();
+            long money = in.readLong();
+            int day = in.readInt();
+            long personId = in.readLong();
+            fieldLoot.add(new FieldLoot(node, goods, money, day, personId));
+        }
+        archive.clear();
+        int an = in.readInt();
+        for (int i = 0; i < an; i++) {
+            long personId = in.readLong();
+            String name = readStr(in);
+            int day = in.readInt();
+            String cause = readStr(in);
+            archive.add(new Archive(personId, name, day, cause));
+        }
+    }
+
+    private static void writeStr(DataOutputStream out, String v) throws IOException {
+        out.writeBoolean(v != null);
+        if (v != null) out.writeUTF(v);
+    }
+
+    private static String readStr(DataInputStream in) throws IOException {
+        return in.readBoolean() ? in.readUTF() : null;
     }
 
     // ------------------------------------------------------------------ внутреннее
