@@ -86,9 +86,9 @@ public final class ScorcherProject {
         int sciLoss = stage == 0 ? 0 : stage == 1 ? 1 + rng.nextInt(2) : 2 + rng.nextInt(3);
         double dataLoss = stage == 0 ? 10 : stage == 1 ? 30 : 50;
         // К2: deaths — фактическая гибель (расчётные потери сверх численности не завышают счётчик)
-        int escDead = esc.killMembers(escortLoss);
+        int escDead = esc.killMembers(sim, escortLoss, "погиб у Выжигателя");
         Arms.loseGear(sim, esc.stock, escDead / 2);
-        int sciDead = sci.killMembers(sciLoss);
+        int sciDead = sci.killMembers(sim, sciLoss, "погиб у Выжигателя");
         research = Math.max(0, research - dataLoss);
         sim.log("Прорыв сорван на этапе «" + STAGE_NAMES[stage] + "»: погибло " + escDead + " бойцов и "
                 + sciDead + " учёных, потеряно " + (int) dataLoss + "% данных");

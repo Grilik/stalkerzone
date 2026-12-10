@@ -251,14 +251,14 @@ public final class Politics {
             s.log("ЗАСАДА: «" + h.name + "» напали на встречу лидеров «" + a.name + "» и «" + b.name + "» на «" + s.nodes.get(m.venue).name + "»");
             for (Faction x : new Faction[] {a, b}) {
                 x.resent(h.id, 2.0);
-                x.killMembers(2 + r.nextInt(4)); // К2: фактическая гибель, встреча может обезглавить фракцию
+                x.killMembers(s, 2 + r.nextInt(4), "убит в засаде"); // К2: фактическая гибель, встреча может обезглавить фракцию
                 Person l = s.people.leader(x.id);
                 if (l != null && r.nextDouble() < (m.guarded ? 0.1 : 0.3)) {
                     s.people.kill(s, l.id, "убит в засаде");
                     leaderDied = true;
                 }
             }
-            h.killMembers(1 + r.nextInt(4));
+            h.killMembers(s, 1 + r.nextInt(4), "погиб в засаде");
             s.contracts.meetingResolved(s, m, false, leaderDied);
             return;
         }

@@ -129,7 +129,7 @@ public final class Labs {
                 case "x2" -> {
                     Faction m = s.monolith();
                     if (m != null) {
-                        m.killMembers(m.members / 3);
+                        m.killMembers(s, m.members / 3, "погиб от пси-удара");
                     }
                     s.log("Учёные изучили данные X-2: тайна О-Сознания раскрыта, Монолит ослаб");
                 }

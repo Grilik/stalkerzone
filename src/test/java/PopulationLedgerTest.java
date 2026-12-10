@@ -79,17 +79,26 @@ public class PopulationLedgerTest {
     Simulation s = Scenarios.create("zone", 3);
     s.step(180);
     PersonRegistry reg = s.people.registry;
-    // синтетические гибели: анонимные записи (personRef == -1) умирают только выравниванием sync
-    int synth = 0; boolean synthMarked = true;
+    // А48: анонимные записи умирают и реально (сигнал killMembers: exitBySync=false, deathDay/cause),
+    // и синтетически (выравнивание sync: exitBySync=true, без записи о смерти). Источник различает оба.
+    int synth = 0, real = 0; boolean synthMarked = true, realMarked = true;
     for (PersonRegistry.Record r : reg.records) {
       if (r.state == PersonRegistry.State.DEAD && r.personRef < 0) {
-        synth++;
         Boolean flag = boolFlag(r, "exitBySync");
-        if (flag == null || !flag) synthMarked = false;
+        if (flag == null) { synthMarked = false; continue; }
+        if (flag) {
+          synth++;
+          if (r.deathDay != -1 || r.deathCause != null) synthMarked = false;
+        } else {
+          real++;
+          if (r.deathDay < 0 || r.deathCause == null) realMarked = false;
+        }
       }
     }
-    ck(synth > 0, "синтетическая гибель: за 180 дней есть анонимные мёртвые записи (" + synth + ")");
+    ck(synth > 0, "синтетическая гибель: за 180 дней есть синтетические мёртвые записи (" + synth + ")");
     ck(synthMarked, "синтетические гибели помечены источником exitBySync (не реальные, без наследства для К13)");
+    ck(real > 0, "А48: за 180 дней есть реальные гибели рядовых (" + real + ")");
+    ck(realMarked, "А48: реальные гибели рядовых не помечены сверкой (exitBySync=false, deathDay/cause)");
     // реальная гибель именного через хук People.kill — не помечена сверкой
     Person p = s.people.leader(ZoneScenario.DUTY);
     ck(p != null, "реальная гибель: у Долга есть лидер");
