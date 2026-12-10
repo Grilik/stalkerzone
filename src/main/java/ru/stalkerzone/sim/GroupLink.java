@@ -259,7 +259,7 @@ public final class GroupLink {
                 int kD = Math.min(1 + r.nextInt(2), Math.max(0, dep.members - 1));
                 if (lead.faction == dep.faction && lead.faction >= 0) {
                     Faction f = s.factions.get(lead.faction);
-                    f.killMembers(kL + kD);
+                    f.killMembers(s, kL + kD, "погиб в мятеже");
                     lead.members -= kL;
                     dep.members -= kD;
                     f.unity = Math.max(0, f.unity - 0.08);

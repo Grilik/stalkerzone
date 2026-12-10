@@ -541,7 +541,7 @@ public final class People {
             }
             f.wounded -= healed + died;
             woundedSaved += healed;
-            died = f.killMembers(died); // К2: фактическая гибель, последний не бессмертен
+            died = f.killMembers(s, died, "умер от ран"); // К2: фактическая гибель, последний не бессмертен
             woundedDied += died;
         }
     }
@@ -555,7 +555,7 @@ public final class People {
                 Faction f = s.factions.get(n.owner);
                 z *= f.fanatic ? 1.0 : 0.85;
                 if (!f.fanatic && z > 5 && r.nextDouble() < 0.08 && f.members > 5) {
-                    f.killMembers(1);
+                    f.killMembers(s, 1, "убит зомби");
                 }
             }
             zombies[n.id] = Math.min(40, z < 0.3 ? 0 : z);

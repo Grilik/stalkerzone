@@ -672,7 +672,7 @@ public final class Simulation {
                     knowledge[n.id] = Math.min(1, k + 0.07);
                     double guard = 1 + 0.6 * (1 - Arms.anomalyGuard(scout.stock));
                     if (rng.nextDouble() < 0.05 * guard * (1 - k) * Math.min(2.5, count / Math.max(1, anomaliesAt(n.id).size()))) {
-                        scout.killMembers(1); // разведчик отобран с members >= 10, гибель фактическая
+                        scout.killMembers(this, 1, "погиб в аномалии"); // разведчик отобран с members >= 10, гибель фактическая
                         anomalyDeaths++;
                         log(scout.name + ": разведчик погиб в аномалии у «" + n.name + "»");
                     }
@@ -684,7 +684,7 @@ public final class Simulation {
                 // заводская броня хуже держит аномалии: у армии и «импортных» гарнизонов потери выше
                 double expect = f.members / (double) Math.max(1, ownedCount(f)) * 0.0006 * (1 - k) * count / 7.0
                         * (1 + 0.6 * (1 - Arms.anomalyGuard(f.stock)));
-                int dead = f.killMembers(randomRound(expect));
+                int dead = f.killMembers(this, randomRound(expect), "погиб в аномалии");
                 if (dead > 0) {
                     anomalyDeaths += dead;
                     log(f.name + ": " + dead + " чел. погибло в аномалиях у «" + n.name + "»");
@@ -1137,7 +1137,7 @@ public final class Simulation {
     /** Погиб игровой NPC фракции: симуляция теряет одного человека. Последний участник гибнет по-настоящему (К2). */
     public void npcKilled(int factionId) {
         if (factionId < 0 || factionId >= factions.size()) return;
-        factions.get(factionId).killMembers(1);
+        factions.get(factionId).killMembers(this, 1, "убит");
     }
 
     public Lair lairAt(int node) {
@@ -1373,7 +1373,7 @@ public final class Simulation {
     private void overrun(Lair l, Faction f, Node n, List<Lair> born) {
         damageNode(n.id, n.id == f.baseNode ? 25 : 20);
         if (n.id == f.baseNode) {
-            int dead = f.killMembers((int) (f.members * 0.1));
+            int dead = f.killMembers(this, (int) (f.members * 0.1), "погиб при прорыве мутантов");
             for (Good g : Good.ALL) {
                 int lost = (int) (f.stock.get(g) * 0.15);
                 f.stock.take(g, lost);
@@ -1901,7 +1901,7 @@ public final class Simulation {
         if (rng.nextDouble() < expected - art) art++;
         produce(f, Good.ARTIFACT, art, n -> n.artifactCap);
         if (rng.nextDouble() < hunters * 0.004 && f.members > 0) {
-            f.killMembers(1); // К2: охотник гибнет по-настоящему, последний не бессмертен
+            f.killMembers(this, 1, "погиб на охоте"); // К2: охотник гибнет по-настоящему, последний не бессмертен
             Arms.loseGear(this, s, 1);
         }
 
@@ -1968,7 +1968,7 @@ public final class Simulation {
         for (Faction f : factions) {
             if (f.isService() || f.members <= 0) continue; // сервисные и уничтоженные фракции выброс не задевает
             if (f.fanatic && !monolithActive) continue; // спящий Монолит выброс не задевает
-            int dead = f.killMembers(randomRound(f.members * 0.02));
+            int dead = f.killMembers(this, randomRound(f.members * 0.02), "погиб при выбросе");
             // часть застигнутых выбросом не умирает, а превращается в зомби
             if (dead > 0 && !f.fanatic) people.addZombies(f.baseNode == 0 ? 1 : f.baseNode, dead * 0.4);
             int owned = ownedCount(f);
@@ -2488,7 +2488,7 @@ public final class Simulation {
         }
         int gd = Math.min(c.guards, rng.nextInt(c.guards / 2 + 2));
         c.guards -= gd;
-        f.killMembers(gd); // К2: deaths — фактическая гибель, не больше численности
+        f.killMembers(this, gd, "погиб от мутантов"); // К2: deaths — фактическая гибель, не больше численности
         f.caravansLost++;
         f.hubRisk[c.hub()] += r * 0.6;
         if (lostUnits > 50 || gd > 0) log(f.name + ": караван попал на мутантов (потери: " + lostUnits + " ед., люди: " + gd + ")");
@@ -2519,7 +2519,7 @@ public final class Simulation {
         long cash = Stock.moveMoney(c.cargo, raider.stock, (long) (c.cargo.money * 0.7));
         int gd = Math.min(c.guards, rng.nextInt(c.guards / 2 + 2));
         c.guards -= gd;
-        f.killMembers(gd); // К2: deaths — фактическая гибель, не больше численности
+        f.killMembers(this, gd, "убит при налёте"); // К2: deaths — фактическая гибель, не больше численности
         f.caravansLost++;
         f.resent(raider.id, 0.8);
         f.hubRisk[c.hub()] += 0.5;
@@ -2608,7 +2608,7 @@ public final class Simulation {
         wounded = Math.min(wounded, Math.max(0, f.members - f.wounded));
         f.wounded += wounded;
         deaths -= wounded;
-        deaths = f.killMembers(deaths); // К2: фактическая гибель, последний участник не бессмертен
+        deaths = f.killMembers(this, deaths, "погиб в бою"); // К2: фактическая гибель, последний участник не бессмертен
         if (f.members > 0 && deaths > 0 && !f.fanatic) f.stress = Math.min(100, f.stress + 40.0 * deaths / f.members);
         Arms.loseGear(this, f.stock, deaths / 2);
     }
@@ -2626,7 +2626,7 @@ public final class Simulation {
 
             // кто не хочет драться с Монолитом, отходит с чужой (не базовой) точки без боя
             if (a.fanatic && d != null && !d.fightMonolith && n.id != d.baseNode) {
-                d.killMembers(randomRound(d.members * 0.02));
+                d.killMembers(this, randomRound(d.members * 0.02), "погиб при отходе");
                 n.owner = a.id;
                 a.nodesCaptured++;
                 d.nodesLost++;
@@ -2727,7 +2727,7 @@ public final class Simulation {
         damageNode(n.id, 40);
         double killed = d.scientist ? 0.7 : 0.35;
         double burned = d.scientist ? 0.5 : 0.2;
-        int dead = d.killMembers((int) (d.members * killed)); // К2: разгром может уничтожить группировку полностью
+        int dead = d.killMembers(this, (int) (d.members * killed), "погиб при разгроме"); // К2: разгром может уничтожить группировку полностью
         for (Good g : Good.ALL) {
             int lost = (int) (d.stock.get(g) * burned);
             d.stock.take(g, lost);

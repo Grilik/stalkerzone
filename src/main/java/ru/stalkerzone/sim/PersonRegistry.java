@@ -19,8 +19,9 @@ import java.util.Random;
  * сумма по фракции равна {@code Faction.members}. Именные сталкеры ({@link People#roster}) связаны
  * с записями ссылкой {@link Record#personRef}; их жизненный цикл вызывают хуки {@link People}
  * (рождение, гибель, уход). Анонимные бойцы-счётчики отражаются записями, которые сверка добивает
- * до численности группы. Изменения численности вне {@link People} (войны, расколы, мутанты)
- * покрывает ежедневная сверка.
+ * до численности группы. Реальная гибель рядовых (войны, расколы, мутанты) приходит сигналом
+ * {@link Faction#killMembers(Simulation, int, String)} с причиной и числом (А48); прочую разницу
+ * счётчиков покрывает ежедневная сверка.
  *
  * <p>К3 (книга населения) и К13 (смерть и наследование вещей) — отдельные карточки; переключение
  * счётчиков на реестр и секция сохранения — отдельный PR (Э6-01, шаг 5–6).
@@ -56,7 +57,7 @@ public final class PersonRegistry {
          * Э6-01-К3: терминальное состояние (мёртв/пропал) выставлено сверкой {@link PersonRegistry#sync}, а не
          * реальным событием. Синтетическая гибель — учётное сведение счётчиков, не смерть: К13
          * (наследование) не даёт по ней наследства и worldLoot. Реальная гибель из People.personDied
-         * и реальный уход из фракции помечены false.
+         * и Faction.killMembers (А48) и реальный уход из фракции помечены false.
          */
         public boolean exitBySync = false;
 
@@ -236,22 +237,34 @@ public final class PersonRegistry {
      * унесёт, {@link #CARRY_MAX}) или «на поле» узла (теневая куча {@link FieldLoot}; счёт
      * {@code Ledger.worldLoot} подключится с секцией сохранения на шаге 5–6). Ничего не уничтожается:
      * {@code destroyed} не растёт, сумма вещей и денег в системе сохраняется.
+     *
+     * <p>А48: рядовой (анонимный) даёт теневые трофеи и кучу «на поле», но склад и касса фракции
+     * не трогаются — физическое изъятие вещей и денег подключится с А50.
      */
     private void inherit(Simulation s, Record dead) {
-        // Вещи погибшего — доля склада фракции (физический источник, как npcLoot). Детерминированно
-        // от (seed, day, personId) — воспроизводимо после загрузки (всё это в сохранении). Кассу фракции
-        // не трогаем: деньги при себе — теневые (иначе плата за вступление и маршруты новичков плывут).
+        if (dead.exitBySync) return; // А48: учётное сведение — не гибель, наследства нет ни при каком вызове
         Faction f = dead.faction >= 0 && dead.faction < s.factions.size() ? s.factions.get(dead.faction) : null;
         long[] kit = new long[Good.ALL.length];
-        if (f != null) {
-            Random rr = new Random(s.seed * 1_000_003L + s.day * 31L + dead.personRef);
-            for (Good g : CARRY_GOODS) kit[g.ordinal()] = f.stock.take(g, rr.nextInt(3));
-            for (Good g : Good.ALL) s.ledger.exported[g.ordinal()] += kit[g.ordinal()];
+        if (dead.personRef >= 0) {
+            // Именной: вещи — доля склада фракции (физический источник, как npcLoot). Детерминированно
+            // от (seed, day, personRef) — воспроизводимо после загрузки (всё это в сохранении). Кассу
+            // не трогаем: деньги при себе — теневые (иначе плата за вступление и маршруты новичков плывут).
+            if (f != null) {
+                Random rr = new Random(s.seed * 1_000_003L + s.day * 31L + dead.personRef);
+                for (Good g : CARRY_GOODS) kit[g.ordinal()] = f.stock.take(g, rr.nextInt(3));
+                for (Good g : Good.ALL) s.ledger.exported[g.ordinal()] += kit[g.ordinal()];
+            }
+        } else {
+            // А48: рядовой — трофеи теневые (витрина «сколько унёс»), склад и касса не трогаются:
+            // физическое изъятие — А50. Детерминированно от (seed, day, faction, ordinal за день).
+            Random rr = new Random(s.seed * 1_000_003L + s.day * 31L + dead.faction * 31L + anonOrdinal(s, dead));
+            for (Good g : CARRY_GOODS) kit[g.ordinal()] = rr.nextInt(3);
         }
 
         // 1. личный тайник — другу (Э6-08 ещё нет), иначе группе: половина припасов на склад базы.
         // Возврат в склад учитывается как imported (нетто из склада уходит только «унесённое»).
-        Stock heir = heirStock(s, dead);
+        // А48: рядовой — без возврата в склад (физический учёт наследства — А50).
+        Stock heir = dead.personRef >= 0 ? heirStock(s, dead) : null;
         long[] carry = kit.clone();
         if (heir != null) {
             for (Good g : STASH_GOODS) {
@@ -324,6 +337,15 @@ public final class PersonRegistry {
         return best;
     }
 
+    /** А48: порядковый номер реальной гибели рядового фракции за день (1-based) — seed теневых трофеев. */
+    private int anonOrdinal(Simulation s, Record dead) {
+        int n = 0;
+        for (Record r : records)
+            if (r.personRef < 0 && r.faction == dead.faction && r.deathDay == s.day
+                    && !r.exitBySync && r.state == State.DEAD) n++;
+        return n;
+    }
+
     /** Склад наследника тайника: группа погибшего, иначе фракция, иначе вольные. */
     private static Stock heirStock(Simulation s, Record dead) {
         if (dead.group != null) for (Group g : s.groups) if (dead.group.equals(g.id)) return g.stock;
@@ -381,6 +403,29 @@ public final class PersonRegistry {
             if (best == null) break;
             best.state = State.MISSING;
             bookLeft(s);
+        }
+    }
+
+    /**
+     * А48: реальная гибель рядовых (сигнал {@link Faction#killMembers(Simulation, int, String)}):
+     * n анонимных записей фракции мертвы с днём и причиной. Реальная гибель, не сверка:
+     * exitBySync=false, наследство и куча «на поле» — как у именных. Если анонимных записей
+     * меньше n (ростер ещё не свёрён), помечаются все доступные; остаток выравнивает сверка.
+     */
+    void deathAnonymous(Simulation s, Faction f, int n, String cause) {
+        for (int k = 0; k < n; k++) {
+            Record best = null;
+            for (Record r : records) {
+                if (r.personRef >= 0 || !r.alive() || r.faction != f.id) continue;
+                if (best == null || r.personId > best.personId) best = r;
+            }
+            if (best == null) break;
+            best.state = State.DEAD;
+            best.exitBySync = false;
+            best.deathDay = s.day;
+            best.deathCause = cause;
+            bookDied(s);
+            inherit(s, best);
         }
     }
 

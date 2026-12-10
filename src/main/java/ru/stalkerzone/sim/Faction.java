@@ -116,11 +116,24 @@ public final class Faction {
     public boolean isDestroyed() { return !service && members <= 0; }
 
     /**
+     * А48: реальная гибель рядовых — счётчик и сигнал в реестр (причина и число). Реестр помечает
+     * столько же анонимных записей мёртвыми (exitBySync=false, deathCause): боевые потери дают
+     * трофеи и кучи, как гибель именных. Выравнивание счётчиков ({@link PersonRegistry#sync}) —
+     * учётное сведение, не гибель, трофеев не даёт.
+     */
+    public int killMembers(Simulation s, int n, String cause) {
+        int actual = killMembers(n);
+        if (actual > 0) s.people.registry.deathAnonymous(s, this, actual, cause);
+        return actual;
+    }
+
+    /**
      * К2 (правило B HQ): фактическая гибель участников. Гибнет не больше, чем есть людей (расчётные
      * потери сверх численности не завышают deaths); раненые входят в members и не могут пережить
      * всех остальных. Возвращает фактическое число погибших.
+     * Только счётчик: гибель именного уже записана в реестре хуком People.personDied (People.kill).
      */
-    public int killMembers(int n) {
+    int killMembers(int n) {
         int actual = Math.min(Math.max(0, n), members);
         members -= actual;
         deaths += actual;

@@ -569,7 +569,7 @@ public final class Logistics {
         int fromTroops = Math.min(dead, c.troops);
         c.troops -= fromTroops;
         c.guards -= dead - fromTroops;
-        f.killMembers(dead); // К2: фактическая гибель, последний не бессмертен
+        f.killMembers(s, dead, "погиб от мутантов"); // К2: фактическая гибель, последний не бессмертен
     }
 
     /** Засада у чужой точки: бандиты грабят всех, враждебные фракции отбивают груз у врагов. */
@@ -587,7 +587,7 @@ public final class Logistics {
         int units = 0;
         for (Good g : Good.ALL) units += Stock.move(c.cargo, o.stock, g, c.cargo.get(g));
         int dead = Math.min(c.guards + c.troops, 1 + r.nextInt(2 + (c.guards + c.troops) / 2));
-        dead = f.killMembers(dead); // К2: фактическая гибель, последний не бессмертен
+        dead = f.killMembers(s, dead, "убит в засаде"); // К2: фактическая гибель, последний не бессмертен
         f.caravansLost++;
         f.resent(o.id, 1.0);
         convoysRobbed++;
