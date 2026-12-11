@@ -29,8 +29,8 @@ public final class Ledger {
     public long mutantsBorn;
     public long mutantsDied;
     /**
-     * Э6-01 (К3): книга населения — теневая книга реестра людей. Как и реестр, в сохранение не входит
-     * до шага переключения счётчиков (SAVE_VERSION не поднимается). Инвариант:
+     * Э6-01 (К3): книга населения — теневая книга реестра людей. А49 (v29): сохраняется секцией-хвостом
+     * реестра ({@link #writePopulation}/{@link #readPopulation}); середина write/read не меняется. Инвариант:
      * Σ живых записей = populationInitial + populationArrived − populationLeft − populationDied.
      * Мёртвые и пропавшие записи — архив, в живую сумму не входят. Зомбировано — отдельный счёт
      * (люди в пути не получают записей), в инвариант не входит. Синтетические гибели выравнивания
@@ -71,5 +71,22 @@ public final class Ledger {
             mutantsBorn = in.readLong();
             mutantsDied = in.readLong();
         }
+    }
+
+    /** А49 (v29): книга населения — часть секции-хвоста реестра (PersonRegistry.write/read). */
+    public void writePopulation(DataOutputStream out) throws IOException {
+        out.writeLong(populationInitial);
+        out.writeLong(populationArrived);
+        out.writeLong(populationLeft);
+        out.writeLong(populationDied);
+        out.writeLong(populationZombified);
+    }
+
+    public void readPopulation(DataInputStream in) throws IOException {
+        populationInitial = in.readLong();
+        populationArrived = in.readLong();
+        populationLeft = in.readLong();
+        populationDied = in.readLong();
+        populationZombified = in.readLong();
     }
 }

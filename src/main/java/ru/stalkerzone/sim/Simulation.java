@@ -33,7 +33,7 @@ public final class Simulation {
     };
 
     /** Версия формата сохранения. Менять только вместе с чтением старых версий в {@link #load}. */
-    public static final int SAVE_VERSION = 28; // v28 (Э2-23): нейтральные базы-поселения (секция-хвост после связей); состав без секции — из сценария
+    public static final int SAVE_VERSION = 29; // v29 (А49): секция-хвост реестра населения (записи, книга, трофеи, кучи, архив); Кордон v<29 пересоздаётся
 
     public final long seed;
     public int day;
@@ -3046,6 +3046,8 @@ public final class Simulation {
             // v28 (Э2-23): нейтральные базы-поселения — секция-хвост после связей и адресатов конвоев
             out.writeInt(neutralBases.size());
             for (NeutralBase nb : neutralBases) nb.write(out);
+            // v29 (А49): реестр населения — секция-хвост после нейтральных баз (записи, книга, трофеи, кучи, архив)
+            people.registry.write(this, out);
             out.flush();
             return Base64.getEncoder().encodeToString(bos.toByteArray());
         } catch (IOException e) {
@@ -3194,6 +3196,8 @@ public final class Simulation {
             if (version < 27 && Scenarios.isKordon(scenario)) return reset(scenario, seed, version);
             // v28 (Э2-23): нейтральная база деревни (владелец-поселение) — Кордон начинается заново с тем же сидом
             if (version < 28 && Scenarios.isKordon(scenario)) return reset(scenario, seed, version);
+            // v29 (А49): секция реестра населения — Кордон начинается заново с тем же сидом, Зона не сбрасывается
+            if (version < 29 && Scenarios.isKordon(scenario)) return reset(scenario, seed, version);
             // v11: кустарное, прототипы и снаряжение с Большой земли (три новых товара в конце списка)
             Good.readCount = version >= 11 ? Good.ALL.length : 7;
             Simulation sim = Scenarios.create(scenario, seed);
@@ -3389,13 +3393,15 @@ public final class Simulation {
                 int nn = in.readInt();
                 for (int i = 0; i < nn && i < sim.neutralBases.size(); i++) sim.neutralBases.get(i).read(in);
             }
+            // v29 (А49): реестр населения — записи, книга, трофеи, кучи и архив из сохранения
+            if (version >= 29) sim.people.registry.read(sim, in);
             // Э8-10: снимок книги мутантов — по загруженным логовам (счётчики пришли из сохранения)
             sim.mutantCensus.clear();
             for (Lair l : sim.lairs) sim.mutantCensus.put(l, l.mutantCount());
             sim.recalcPassDanger();
-            // Э6-01-К13: теневой реестр не сохраняется — перестраиваем его из загруженных счётчиков,
-            // чтобы гибели первого дня после загрузки находили записи (наследование детерминировано).
-            sim.people.registry.sync(sim);
+            // Э6-01-К13/А49: старые версии без секции реестра — перестраиваем его из загруженных
+            // счётчиков, чтобы гибели первого дня после загрузки находили записи (наследование детерминировано).
+            if (version < 29) sim.people.registry.sync(sim);
             return sim;
         } catch (IOException e) {
             throw new IllegalStateException("Не удалось загрузить состояние Зоны", e);
