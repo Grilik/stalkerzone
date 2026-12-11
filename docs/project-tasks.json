@@ -2,7 +2,7 @@
  "meta": {
   "version": 2,
   "created": "2026-11-18T21:35:31.064074",
-  "updated": "2026-12-11T20:47:40+03:00",
+  "updated": "2026-12-11T20:52:12+03:00",
   "source_files": [
    "docs/requirements.json",
    "docs/roadmap.md",
@@ -4196,12 +4196,14 @@
    "original_status": null,
    "linked_requirements": [],
    "depends_on": [
-    "Э2-21"
+    "Э2-21",
+    "Э7-02"
    ],
    "pr_number": null,
    "merge_commit": null,
-   "updated": "2026-11-18T21:35:31.065484",
-   "migrated_from": "roadmap.md"
+   "updated": "2026-12-11T20:52:12+03:00",
+   "migrated_from": "roadmap.md",
+   "notes": "11.12 Штаб: разведка кода — в ZoneScenario нет new Group / groups.add / GroupLink / installLinks; групп в сценарии zone нет. Связи по всей Зоне невозможны до Э7-02; добавлена зависимость."
   },
   {
    "id": "Э7-10",

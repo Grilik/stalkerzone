@@ -1,9 +1,9 @@
-﻿# Э2-22. Набег мутантов на аванпост Кордона
+# Э2-22. Набег мутантов на аванпост Кордона
 
 Автор: штаб, 11.12 · **Конвейер:** нет · **Зависит от:** А48 (слита), А52
 **Тест:** `src/test/java/RaidWipeTest.java` (плоско)
-**Файлы:** `sim/Simulation.java`, `sim/Lair.java`, `sim/PersonRegistry.java`, `sim/GroupLink.java`, `sim/Node.java`
-(точные файлы уточнить по коду набега; границы — только `sim/*` и плоский тест)
+**Файлы:** `sim/Simulation.java` — набег живёт в приватном `raid(Lair, List<Lair>)`, пороги `lairRaidMin`/`lairRaidWeights`, `raidCooldown`; `sim/Lair.java`, `sim/PersonRegistry.java`, `sim/GroupLink.java`; при необходимости `sim/Node.java`.
+Границы — только `sim/*` и плоский тест.
 
 ## Основания
 Реестр Э2-22: гарнизон может погибнуть целиком, точка становится ничьей, вещи погибших остаются на месте (`worldLoot`), ведущая база узнаёт и может отбить.
