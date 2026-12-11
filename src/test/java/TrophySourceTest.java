@@ -5,7 +5,8 @@ import java.lang.reflect.Method;
  * А51 (ред. 2): трофеи рядовых — личное снаряжение, выданное при появлении, а не изъятие при гибели.
  *
  * 1. Фондирование начального состава: при первом построении реестра (bookStarted) — разовый перевод
- *    со склада фракции в личные наборы записей; сумма товаров в системе не меняется (exported).
+ *    со склада фракции в личные наборы записей; сумма товаров в системе не меняется
+ *    (А52: внутренний перевод «на людях», наборы в totals(), exported не растёт).
  * 2. Выдача прибывшему: реально новый человек получает набор со склада в момент рождения записи.
  *    Учётная добивка sync набор не выдаёт и трофеев не даёт; exitBySync по-прежнему пустой.
  * 3. Гибель: личный набор → куча на поле / победителю; склад и exported/imported не меняются.
@@ -37,7 +38,7 @@ public class TrophySourceTest {
     System.exit(f > 0 ? 1 : 0);
   }
 
-  /** Требование 2: реально новый человек получает набор со склада (exported), сумма товаров сохраняется. */
+  /** Требование 2: реально новый человек получает набор со склада (А52: внутренний перевод), сумма товаров сохраняется. */
   static void birthFunding() throws Exception {
     Simulation s = Scenarios.create("zone", 5);
     s.step(30);
@@ -56,7 +57,7 @@ public class TrophySourceTest {
     for (long v : r.goods) kit += v;
     ck(kit > 0, "выдача: прибывший получил личный набор со склада (" + kit + " ед.)");
     ck(stock0 - stockSum(f.stock) == kit, "выдача: склад уменьшился ровно на набор");
-    ck(sum(s.ledger.exported) - exp0 == kit, "выдача: выдача учтена через exported");
+    ck(sum(s.ledger.exported) == exp0, "выдача: выдача — внутренний перевод «на людях», exported не растёт (А52)");
     ck(java.util.Arrays.equals(sys0, systemTotal(s)), "выдача: сумма товаров и денег в системе сохранилась");
     ck(s.audit().isEmpty(), "выдача: audit пуст после выдачи набора");
   }
@@ -76,7 +77,7 @@ public class TrophySourceTest {
     }
     ck(kits > 0 && funded > 0, "начальный состав: наборы фондированы при первом построении ("
         + kits + " ед., " + funded + " записей)");
-    ck(kits <= sum(s.ledger.exported), "начальный состав: выдача наборов учтена через exported");
+    ck(sum(s.ledger.exported) < kits, "начальный состав: наборы не проведены как вывоз (exported меньше суммы наборов, А52)");
     ck(s.audit().isEmpty(), "начальный состав: audit пуст после первого построения");
     ck(reg.audit(s).isEmpty(), "начальный состав: реестр сходится со счётчиками");
   }
@@ -289,7 +290,11 @@ public class TrophySourceTest {
     return n;
   }
 
-  /** Полная сумма системы: склады + worldLoot + наборы/кошельки записей + кучи на поле. */
+  /**
+   * Полная сумма системы (А52, однократный учёт): totals() уже включает склады, наборы «на людях»
+   * и кучи на поле; отдельно добавляется только книга Э1-17 (worldLoot/worldRubles).
+   * Кошель живого — разметка в кассе, отдельной суммой не входит.
+   */
   static long[] systemTotal(Simulation s) {
     long[] stocks = new long[G];
     long stockMoney;
@@ -301,14 +306,6 @@ public class TrophySourceTest {
     long[] out = new long[G + 1];
     for (Good g : Good.ALL) out[g.ordinal()] = stocks[g.ordinal()] + s.ledger.worldLoot[g.ordinal()];
     out[G] = stockMoney + s.ledger.worldRubles;
-    for (PersonRegistry.Record r : s.people.registry.records) {
-      for (Good g : Good.ALL) out[g.ordinal()] += r.goods[g.ordinal()];
-      out[G] += r.money;
-    }
-    for (PersonRegistry.FieldLoot fl : s.people.registry.fieldLoot) {
-      for (Good g : Good.ALL) out[g.ordinal()] += fl.goods[g.ordinal()];
-      out[G] += fl.money;
-    }
     return out;
   }
 

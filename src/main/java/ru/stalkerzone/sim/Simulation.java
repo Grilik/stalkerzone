@@ -2788,9 +2788,15 @@ public final class Simulation {
             for (int i = 0; i < G; i++) out[i] += nb.stock.qty[i] + nb.purse.qty[i];
             money += nb.stock.money + nb.purse.money;
         }
-        // А51: деньги куч «на поле» физически лежат в мире. Вещи куч и личные наборы — тень реестра:
-        // выдача набора со склада учтена exported, возврат тайника — imported; кошель живого — разметка в кассе.
-        for (PersonRegistry.FieldLoot fl : people.registry.fieldLoot) money += fl.money;
+        // А52: личные наборы («на людях») и вещи куч «на поле» физически лежат в Зоне — входят в сумму
+        // (выдача набора и гибель — внутренние переводы, exported/destroyed не растут).
+        // Кошель живого — разметка в кассе, отдельной суммой не входит; деньги куч — физически в мире.
+        for (PersonRegistry.Record r : people.registry.records)
+            for (int i = 0; i < G; i++) out[i] += r.goods[i];
+        for (PersonRegistry.FieldLoot fl : people.registry.fieldLoot) {
+            for (int i = 0; i < G; i++) out[i] += fl.goods[i];
+            money += fl.money;
+        }
         money += logistics.totals(out);
         money += contracts.escrowTotal();
         contracts.escrowGoods(out);
