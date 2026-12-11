@@ -2788,6 +2788,9 @@ public final class Simulation {
             for (int i = 0; i < G; i++) out[i] += nb.stock.qty[i] + nb.purse.qty[i];
             money += nb.stock.money + nb.purse.money;
         }
+        // А51: деньги куч «на поле» физически лежат в мире. Вещи куч и личные наборы — тень реестра:
+        // выдача набора со склада учтена exported, возврат тайника — imported; кошель живого — разметка в кассе.
+        for (PersonRegistry.FieldLoot fl : people.registry.fieldLoot) money += fl.money;
         money += logistics.totals(out);
         money += contracts.escrowTotal();
         contracts.escrowGoods(out);
