@@ -21,7 +21,7 @@ import java.util.Random;
  * (узел + сектор). Реестр ведётся параллельно счётчикам {@link Faction#members} / {@link Group#members}
  * и ничего не решает: создание записей детерминированно от {@code simSeed}, случайность симуляции
  * ({@code Simulation.rng}) не затрагивается. А49 (v29): реестр сохраняется секцией-хвостом
- * ({@link #write}/{@link #read}); переключение счётчиков на реестр — А50.
+ * ({@link #write}/{@link #read}); переключение счётчиков на реестр — А53.
  *
  * <p>Сверка каждый день ({@link #sync}): число живых записей группы равно {@code Group.members},
  * сумма по фракции равна {@code Faction.members}. Именные сталкеры ({@link People#roster}) связаны
@@ -32,7 +32,7 @@ import java.util.Random;
  * счётчиков покрывает ежедневная сверка.
  *
  * <p>К3 (книга населения) и К13 (смерть и наследование вещей) — отдельные карточки; секция
- * сохранения — А49 (v29), переключение счётчиков на реестр — А50.
+ * сохранения — А49 (v29), переключение счётчиков на реестр — А53.
  */
 public final class PersonRegistry {
     /** Ровно одно состояние записи (г2, г-П4). */
@@ -69,14 +69,18 @@ public final class PersonRegistry {
          */
         public boolean exitBySync = false;
 
-        // ------------------------------------------------------------------ К13: трофеи и смерть (тень)
+        // ------------------------------------------------------------------ К13/А51: личное снаряжение и смерть
         /**
-         * Хабар победителя/мародёра (трофеи): единицы по товарам. Тень; сохраняется с А49 (v29).
-         * Это витрина «сколько унёс»; наследство при гибели считается от склада фракции (физический источник),
-         * а не от этих теневых трофеев — поэтому сохранение/загрузка детерминированы.
+         * А51: личный набор — физический источник трофеев. Выдаётся со склада фракции при появлении
+         * записи (через {@code exported}); при гибели перекладывается победителю/куче — склад и учёт
+         * в момент гибели не трогаются. Набор статичен до А54 (расход, пополнение, износ не моделируются).
+         * Сохраняется с А49 (v29). Тень относительно {@code Simulation.totals()}: выдача учтена exported.
          */
         public final long[] goods = new long[Good.ALL.length];
-        /** Деньги при себе (трофеи, рубли). Тень. */
+        /**
+         * А51: деньги при себе — разметка внутри кассы фракции, не отдельная сумма в {@code totals()}.
+         * При гибели — один перевод из кассы в кучу/победителю; {@code moneyBurned} не используется.
+         */
         public long money;
         /** День реальной гибели (−1 — запись не умирала реальной смертью; синтетика сверки остаётся −1). */
         public int deathDay = -1;
@@ -105,6 +109,20 @@ public final class PersonRegistry {
     private static final Good[] CARRY_GOODS = {Good.FOOD, Good.AMMO, Good.PARTS, Good.MEDS};
     /** Личный тайник: только FOOD/PARTS/MEDS (наследство группе не заводит патроны/снаряжение извне). */
     private static final Good[] STASH_GOODS = {Good.FOOD, Good.PARTS, Good.MEDS};
+    /**
+     * А51: набор при появлении (единиц по товарам); статичен до А54. Размер — балансовое ограничение:
+     * темп Кордона (KordonPace) стоит ровно на порогах, и массовая выдача еды начальному составу
+     * роняет готовность фракций (readiness: еда = склад / 3×members) ниже порога войны. Поэтому
+     * рядовой получает только патроны, а именной — ещё и провизию: FOOD ≥ 2 нужно, чтобы тайник
+     * наследника (половина припасов, К13) был ненулевым.
+     */
+    private static final int[] KIT_NAMED = new int[Good.ALL.length];
+    private static final int[] KIT_ANON = new int[Good.ALL.length];
+    static {
+        KIT_NAMED[Good.FOOD.ordinal()] = 2;
+        KIT_NAMED[Good.AMMO.ordinal()] = 1;
+        KIT_ANON[Good.AMMO.ordinal()] = 2;
+    }
 
     /** К13: куча «на поле» узла — вещи и деньги погибшего без победителя (г-П3: без таймера уничтожения). */
     public static final class FieldLoot {
@@ -139,7 +157,7 @@ public final class PersonRegistry {
     }
 
     public final List<Record> records = new ArrayList<>();
-    /** К13: кучи на поле — теневая деталь счёта «в мире» (Ledger.worldLoot подключится с А50); сохраняются с А49. */
+    /** К13/А51: кучи на поле; деньги куч физически в totals(), вещи — тень реестра (worldLoot — А52); сохраняются с А49. */
     public final List<FieldLoot> fieldLoot = new ArrayList<>();
     /** К13: архив свёрнутых мёртвых записей. Сохраняется с А49 (v29). */
     public final List<Archive> archive = new ArrayList<>();
@@ -213,7 +231,8 @@ public final class PersonRegistry {
         r.name = p.name;
         r.nickname = nickOf(p.name);
         r.personRef = p.id;
-        seedMoney(s, r, p); // К13: деньги при себе (тень; не трогают кассу фракции)
+        seedMoney(s, r, p); // К13: кошель — разметка внутри кассы фракции (А51)
+        fundKit(s, r, p.faction); // А51: личный набор со склада при появлении
         records.add(r);
         linked.put(p.id, r);
         bookArrived(s);
@@ -240,38 +259,23 @@ public final class PersonRegistry {
     }
 
     /**
-     * К13: наследование вещей реальной гибели. Личный тайник — другу (Э6-08 ещё нет), иначе группе
-     * (на склад базы, приход через {@code imported}). Хабар и деньги при себе — победителю (сколько
-     * унесёт, {@link #CARRY_MAX}) или «на поле» узла (теневая куча {@link FieldLoot}; счёт
-     * {@code Ledger.worldLoot} подключится с А50). Ничего не уничтожается:
-     * {@code destroyed} не растёт, сумма вещей и денег в системе сохраняется.
-     *
-     * <p>А48: рядовой (анонимный) даёт теневые трофеи и кучу «на поле», но склад и касса фракции
-     * не трогаются — физическое изъятие вещей и денег подключится с А50.
+     * К13/А51: наследование вещей реальной гибели. Источник — личный набор, выданный при появлении
+     * ({@link #fundKit}): склад фракции и {@code exported}/{@code imported} в момент гибели не меняются.
+     * Личный тайник — другу (Э6-08 ещё нет), иначе группе (на склад базы, приход через {@code imported}).
+     * Набор именного — победителю (сколько унесёт, {@link #CARRY_MAX}) и остатком «на поле» узла;
+     * набор рядового — целиком кучей «на поле» ({@link FieldLoot}). Деньги при себе — разметка в кассе:
+     * при гибели один перевод из кассы в кучу/победителю ({@code moneyBurned} не используется).
+     * Ничего не уничтожается: {@code destroyed} не растёт, сумма вещей и денег в системе сохраняется.
      */
     private void inherit(Simulation s, Record dead) {
         if (dead.exitBySync) return; // А48: учётное сведение — не гибель, наследства нет ни при каком вызове
-        Faction f = dead.faction >= 0 && dead.faction < s.factions.size() ? s.factions.get(dead.faction) : null;
-        long[] kit = new long[Good.ALL.length];
-        if (dead.personRef >= 0) {
-            // Именной: вещи — доля склада фракции (физический источник, как npcLoot). Детерминированно
-            // от (seed, day, personRef) — воспроизводимо после загрузки (всё это в сохранении). Кассу
-            // не трогаем: деньги при себе — теневые (иначе плата за вступление и маршруты новичков плывут).
-            if (f != null) {
-                Random rr = new Random(s.seed * 1_000_003L + s.day * 31L + dead.personRef);
-                for (Good g : CARRY_GOODS) kit[g.ordinal()] = f.stock.take(g, rr.nextInt(3));
-                for (Good g : Good.ALL) s.ledger.exported[g.ordinal()] += kit[g.ordinal()];
-            }
-        } else {
-            // А48: рядовой — трофеи теневые (витрина «сколько унёс»), склад и касса не трогаются:
-            // физическое изъятие — А50. Детерминированно от (seed, day, faction, ordinal за день).
-            Random rr = new Random(s.seed * 1_000_003L + s.day * 31L + dead.faction * 31L + anonOrdinal(s, dead));
-            for (Good g : CARRY_GOODS) kit[g.ordinal()] = rr.nextInt(3);
-        }
+        // А51: набор уже физически изъят со склада при появлении — при гибели только перекладываем.
+        long[] kit = dead.goods.clone();
+        java.util.Arrays.fill(dead.goods, 0L);
 
         // 1. личный тайник — другу (Э6-08 ещё нет), иначе группе: половина припасов на склад базы.
         // Возврат в склад учитывается как imported (нетто из склада уходит только «унесённое»).
-        // А48: рядовой — без возврата в склад (физический учёт наследства — А50).
+        // Рядовой — без возврата в склад: склад и учёт в момент гибели не трогаются (А48/А51).
         Stock heir = dead.personRef >= 0 ? heirStock(s, dead) : null;
         long[] carry = kit.clone();
         if (heir != null) {
@@ -285,14 +289,20 @@ public final class PersonRegistry {
             }
         }
 
-        // 2. унесённое — победителю (сколько унесёт, CARRY_MAX) или «на поле» узла.
-        // Деньги при себе (тень) — целиком победителю, иначе на поле.
+        // 2. деньги при себе — разметка внутри кассы: один перевод из кассы в кучу/победителю.
+        // Переводится обеспеченная часть (не больше кассы); необеспеченный остаток разметки
+        // не двигается — физической суммы в totals() он никогда не составлял.
         long money = dead.money;
         dead.money = 0;
-        Record winner = winnerAt(s, dead);
-        long fieldMoney = money;
+        Stock treasury = treasuryOf(s, dead.faction);
+        long backed = treasury != null ? Math.min(money, treasury.money) : 0;
+        // А51: рядовой — куча «на поле»; именной — победитель (сколько унесёт, CARRY_MAX).
+        Record winner = dead.personRef >= 0 ? winnerAt(s, dead) : null;
+        long fieldMoney = backed;
         if (winner != null) {
-            winner.money += money; // теневые трофеи победителя (витрина, не источник наследства)
+            Stock wt = treasuryOf(s, winner.faction);
+            if (treasury != null && wt != null) Stock.moveMoney(treasury, wt, backed);
+            winner.money += backed; // разметка внутри кассы фракции победителя
             fieldMoney = 0;
             int room = CARRY_MAX;
             for (Good g : Good.ALL) {
@@ -302,10 +312,11 @@ public final class PersonRegistry {
                 carry[g.ordinal()] -= take;
                 room -= take;
             }
+        } else if (treasury != null) {
+            treasury.money -= backed; // в кучу: деньги физически покидают кассу (куча в totals())
         }
         // остаток — «на поле» узла: без таймера (г-П3), найдут мародёры в фоне или игрок.
-        // Куча сохраняется вместе с реестром (А49, v29); счёт «в мире» (Ledger.worldLoot)
-        // подключится с А50, чтобы не расходиться с загрузкой.
+        // Куча сохраняется вместе с реестром (А49, v29); вещи куч — тень реестра (worldLoot — А52).
         long fieldGoods = 0;
         for (Good g : Good.ALL) fieldGoods += carry[g.ordinal()];
         if (fieldGoods > 0 || fieldMoney > 0) {
@@ -345,21 +356,39 @@ public final class PersonRegistry {
         return best;
     }
 
-    /** А48: порядковый номер реальной гибели рядового фракции за день (1-based) — seed теневых трофеев. */
-    private int anonOrdinal(Simulation s, Record dead) {
-        int n = 0;
-        for (Record r : records)
-            if (r.personRef < 0 && r.faction == dead.faction && r.deathDay == s.day
-                    && !r.exitBySync && r.state == State.DEAD) n++;
-        return n;
-    }
-
     /** Склад наследника тайника: группа погибшего, иначе фракция, иначе вольные. */
     private static Stock heirStock(Simulation s, Record dead) {
         if (dead.group != null) for (Group g : s.groups) if (dead.group.equals(g.id)) return g.stock;
         if (dead.faction >= 0 && dead.faction < s.factions.size()) return s.factions.get(dead.faction).stock;
         Group free = freeGroup(s);
         return free != null ? free.stock : null;
+    }
+
+    /** А51: касса, обеспечивающая разметку кошелька: фракция, иначе склад вольных. */
+    private static Stock treasuryOf(Simulation s, int faction) {
+        if (faction >= 0 && faction < s.factions.size()) return s.factions.get(faction).stock;
+        Group free = freeGroup(s);
+        return free != null ? free.stock : null;
+    }
+
+    /**
+     * А51: личный набор при появлении — физический источник трофеев. Разовый перевод со склада
+     * фракции (через {@code exported}): сумма товаров в системе не меняется. Набор статичен до А54.
+     * Выравнивание {@code sync} под счётчики набор не выдаёт (только первое построение реестра).
+     */
+    private void fundKit(Simulation s, Record r, int faction) {
+        Stock st = faction >= 0 && faction < s.factions.size() ? s.factions.get(faction).stock : null;
+        if (st == null) {
+            Group free = freeGroup(s);
+            st = free != null ? free.stock : null;
+        }
+        if (st == null) return;
+        int[] kit = r.personRef >= 0 ? KIT_NAMED : KIT_ANON;
+        for (Good g : CARRY_GOODS) {
+            int n = st.take(g, kit[g.ordinal()]);
+            r.goods[g.ordinal()] += n;
+            s.ledger.exported[g.ordinal()] += n;
+        }
     }
 
     /**
@@ -381,7 +410,10 @@ public final class PersonRegistry {
             if (fl.day >= s.day) continue; // упавшее сегодня не трогаем в тот же день
             Record m = marauderAt(s, fl.node);
             if (m == null) continue;
+            Stock t = treasuryOf(s, m.faction);
+            if (t == null && fl.money > 0) continue; // деньгам кучи некуда лечь физически — куча остаётся
             for (Good g : Good.ALL) m.goods[g.ordinal()] += fl.goods[g.ordinal()];
+            if (t != null) t.money += fl.money; // А51: деньги кучи — в кассу фракции мародёра (разметка кошелька)
             m.money += fl.money;
             it.remove();
         }
@@ -395,6 +427,7 @@ public final class PersonRegistry {
             r.name = People.FIRST[rnd(s).nextInt(People.FIRST.length)] + " «" + nick + "» "
                     + People.LAST[rnd(s).nextInt(People.LAST.length)];
             r.nickname = nick;
+            fundKit(s, r, f.id); // А51: реально новый человек получает набор со склада
             records.add(r);
             bookArrived(s);
         }
@@ -417,7 +450,7 @@ public final class PersonRegistry {
     /**
      * А48: реальная гибель рядовых (сигнал {@link Faction#killMembers(Simulation, int, String)}):
      * n анонимных записей фракции мертвы с днём и причиной. Реальная гибель, не сверка:
-     * exitBySync=false, наследство и куча «на поле» — как у именных. Если анонимных записей
+     * exitBySync=false, личный набор (А51) — кучей «на поле», склад не трогается. Если анонимных записей
      * меньше n (ростер ещё не свёрён), помечаются все доступные; остаток выравнивает сверка.
      */
     void deathAnonymous(Simulation s, Faction f, int n, String cause) {
@@ -455,6 +488,7 @@ public final class PersonRegistry {
                 r = new Record(nextId++, p.faction, null, p.role, State.NODE, baseOf(s, p.faction), s.day);
                 r.personRef = p.id;
                 seedMoney(s, r, p); // К13: перестроение после загрузки — те же деньги (seed, id, joined)
+                fundKit(s, r, p.faction); // А51: новая запись = прибытие (после v29-загрузки записи восстановлены, хук не вызывается)
                 records.add(r);
                 linked.put(p.id, r);
                 bookArrived(s);
@@ -557,6 +591,9 @@ public final class PersonRegistry {
                     r.name = People.FIRST[nameRnd.nextInt(People.FIRST.length)] + " «" + nick + "» "
                             + People.LAST[nameRnd.nextInt(People.LAST.length)];
                     r.nickname = nick;
+                    // А51: фондирование начального состава — разово при первом построении реестра;
+                    // учётная добивка под счётчики набор не выдаёт и трофеев не даёт
+                    if (!bookStarted) fundKit(s, r, f.id);
                     records.add(r);
                     anon.add(r);
                     bookArrived(s);

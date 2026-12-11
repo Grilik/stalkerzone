@@ -3,7 +3,7 @@
 Сгенерировано из docs/project-tasks.json. Руками не править:
 измените реестр и запустите python tools/registry/gen.py
 
-Состояние реестра: 2026-12-11T21:31:57+03:00
+Состояние реестра: 2026-12-11T23:19:38+03:00
 
 Вставлять в новый чат вместе с DECISIONS.md и RULES.md.
 При вопросах об ID — ещё docs/01-IDS.md.
@@ -25,7 +25,7 @@
 
 Сущностей 335: требований 132, задач 201.
 
-PLANNED 141 · TESTS_PASSED 108 · GAME_VERIFIED 32 · IN_PROGRESS 30 · DEFERRED 11 · REJECTED 7 · ACCEPTED 4 · NEW 2
+PLANNED 140 · TESTS_PASSED 108 · GAME_VERIFIED 32 · IN_PROGRESS 31 · DEFERRED 11 · REJECTED 7 · ACCEPTED 4 · NEW 2
 
 | Этап | Закрыто | Всего |
 |---|---|---|
@@ -100,9 +100,9 @@ PLANNED 141 · TESTS_PASSED 108 · GAME_VERIFIED 32 · IN_PROGRESS 30 · DEFERRE
 ### Ждут
 
 - А17 ← Э6-02(PLANNED), Э6-01(IN_PROGRESS)
-- А52 ← А51(PLANNED)
-- А53 ← А51(PLANNED), А52(PLANNED)
-- А54 ← А51(PLANNED), А52(PLANNED)
+- А52 ← А51(IN_PROGRESS)
+- А53 ← А51(IN_PROGRESS), А52(PLANNED)
+- А54 ← А51(IN_PROGRESS), А52(PLANNED)
 - Э2-22 ← А52(PLANNED)
 - Э6-02 ← Э6-01(IN_PROGRESS)
 - Э6-05 ← Э2-15(PLANNED)
@@ -115,7 +115,7 @@ PLANNED 141 · TESTS_PASSED 108 · GAME_VERIFIED 32 · IN_PROGRESS 30 · DEFERRE
 - А33 [PLANNED] Переименование Faction.mercenary / Simulation.mercenaries() — семантика Одиночек, не Наёмников
 - А34 [IN_PROGRESS] Реструктуризация C:\MineStalker: завершение (семантика папок, пути в скриптах и доках, smoke)
 - А46 [PLANNED] simtest.ps1: запасной список источников синхронизировать с tools/ci/test_sources.sh
-- А51 [PLANNED] Физический источник трофеев: деньги переводом из кассы, товар со склада (предпосылки 1 и 6)
+- А51 [IN_PROGRESS] Физический источник трофеев: деньги переводом из кассы, товар со склада (предпосылки 1 и 6)
 - А52 [PLANNED] Кучи на поле в Ledger.worldLoot вместо exported (предпосылка 2)
 - А53 [PLANNED] Счётчики Faction и Group от живых записей реестра
 - А54 [PLANNED] Жизненный цикл снаряжения бойца: расход, пополнение со склада узла, износ, ремонт, рост по званию
