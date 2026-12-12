@@ -2,7 +2,7 @@
  "meta": {
   "version": 2,
   "created": "2026-11-18T21:35:31.064074",
-  "updated": "2026-12-12T11:45:09+03:00",
+  "updated": "2026-12-12T13:10:32+03:00",
   "source_files": [
    "docs/requirements.json",
    "docs/roadmap.md",
@@ -5268,15 +5268,15 @@
    "type": "task",
    "title": "Счётчики Faction и Group от живых записей реестра",
    "assignee": "агент",
-   "status": "PLANNED",
+   "status": "TESTS_PASSED",
    "linked_requirements": [],
    "depends_on": [
     "А51",
     "А52"
    ],
-   "pr_number": null,
-   "notes": "11.12 Штаб: дробление А50 по предпосылкам ревью К13/А48. Карточка: docs/tasks/А53-registry-counters.md",
-   "updated": "2026-12-11T20:43:07+03:00"
+   "pr_number": 254,
+   "notes": "11.12 Штаб: дробление А50 по предпосылкам ревью К13/А48. Карточка: docs/tasks/А53-registry-counters.md 11.12 Слито PR #254: 112/112, счётчики пересчитываются в sync() в конце дня, расхождение ловится через отчёт sync. Цена 1.97M/37 ходов.",
+   "updated": "2026-12-12T13:10:32+03:00"
   },
   {
    "id": "А54",
