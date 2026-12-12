@@ -413,11 +413,13 @@ public final class PersonRegistry {
             Record m = marauderAt(s, fl.node);
             if (m == null) continue;
             Stock t = treasuryOf(s, m.faction);
-            if (t == null) continue; // вещам и деньгам кучи некуда лечь физически — куча остаётся
-            // А52: куча — перевод в склад/кассу фракции мародёра (внутренний, сумма totals() не меняется)
-            for (Good g : Good.ALL) t.add(g, (int) fl.goods[g.ordinal()]);
-            t.money += fl.money;
-            m.money += fl.money; // разметка кошелька внутри кассы (А51): деньги физически в кассе фракции
+            if (t == null && fl.money > 0) continue; // деньгам некуда лечь — куча остаётся
+            // А52: перевод внутренний — и кучи, и личные наборы в totals(), сумма не меняется.
+            // Назначение вещей как в А51 (личный набор мародёра): перенаправление в склад фракции
+            // меняет поведение и относится к А54 (жизненный цикл снаряжения).
+            for (Good g : Good.ALL) m.goods[g.ordinal()] += fl.goods[g.ordinal()];
+            if (t != null) t.money += fl.money;
+            m.money += fl.money; // разметка кошелька внутри кассы (А51)
             it.remove(); // пустая куча исчезает
         }
     }

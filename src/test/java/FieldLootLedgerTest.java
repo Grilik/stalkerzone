@@ -9,7 +9,8 @@ import java.lang.reflect.Method;
  *    не изменилась, exported/destroyed не выросли (однократный учёт, без двойного счёта).
  * 2. Гибель: набор лёг кучей/победителю — exported/imported/destroyed не тронуты, сумма сохранилась.
  * 3. Возврат тайника группе — внутренний перевод (набор уже в totals()), imported не растёт.
- * 4. Мародёр забирает кучу переводом в склад/кассу своей фракции (не в личный хабар); пустая куча исчезает.
+ * 4. Мародёр: деньги кучи — в кассу фракции, вещи — в личный набор (А52 ред.2, штаб 11.12;
+ *    перенаправление в склад фракции — А54); пустая куча исчезает.
  * 5. Кучи и наборы переживают загрузку (А49) и после load находятся мародёрами; save→load→step детерминирован.
  * 6. Книга Э1-17 (worldLoot/worldRubles — добыча контейнеров игрока) по-прежнему вне инварианта audit().
  * 7. audit() сходится ежедневно 365 дней kordon/zone.
@@ -102,7 +103,7 @@ public class FieldLootLedgerTest {
     ck(s.audit().isEmpty(), "тайник: audit пуст");
   }
 
-  /** Мародёр забирает кучу переводом в склад/кассу своей фракции; пустая куча исчезает. */
+  /** Мародёр: деньги — в кассу фракции, вещи — в личный набор (А52 ред.2); пустая куча исчезает. */
   static void marauderToStock() throws Exception {
     Simulation s = Scenarios.create("zone", 27);
     s.step(40);
@@ -133,10 +134,13 @@ public class FieldLootLedgerTest {
     int n0 = reg.fieldLoot.size();
     maintenance(reg, s);
     ck(reg.fieldLoot.size() == n0 - 1, "мародёр: пустая куча исчезла");
-    boolean moved = true;
-    for (Good g : Good.ALL) if (t.get(g) - stockBefore[g.ordinal()] != pileGoods[g.ordinal()]) moved = false;
-    ck(moved && t.money - moneyBefore == pileMoney, "мародёр: куча переведена в склад/кассу своей фракции");
-    ck(sum(m.goods) == mGoods0, "мародёр: вещи не в личном хабаре (перевод в склад, не в карман)");
+    // А52 ред.2 (штаб 11.12): вещи — в личный набор мародёра (как в А51), склад фракции не меняется;
+    // деньги — в кассу фракции. Перенаправление лута в склад фракции отнесено к А54.
+    boolean stockUntouched = true;
+    for (Good g : Good.ALL) if (t.get(g) != stockBefore[g.ordinal()]) stockUntouched = false;
+    ck(stockUntouched, "мародёр: склад фракции не тронут (А52 ред.2 — вещи в личный набор)");
+    ck(sum(m.goods) - mGoods0 == sum(pileGoods), "мародёр: вещи кучи — в личный набор мародёра (как в А51)");
+    ck(t.money - moneyBefore == pileMoney, "мародёр: деньги кучи — в кассу фракции");
     ck(m.money - mMoney0 == pileMoney, "мародёр: деньги кучи — разметка кошелька в кассе фракции");
     ck(java.util.Arrays.equals(sys0, systemTotal(s)), "мародёр: сумма «в мире» сохранилась");
     ck(s.audit().isEmpty(), "мародёр: audit пуст после подбора");
@@ -191,7 +195,7 @@ public class FieldLootLedgerTest {
     ck(!a.people.registry.fieldLoot.isEmpty(), "загрузка: кучи есть перед сохранением");
     Simulation b = Simulation.load(a.save());
     ck(signatureOf(a).equals(signatureOf(b)), "загрузка: кучи и наборы пережили save→load (секция А49)");
-    // после загрузки мародёр находит кучу и переводит её в склад своей фракции
+    // после загрузки мародёр находит кучу: деньги — в кассу, вещи — в личный набор (А52 ред.2)
     PersonRegistry reg = b.people.registry;
     PersonRegistry.FieldLoot fl = reg.fieldLoot.get(reg.fieldLoot.size() - 1);
     PersonRegistry.Record m = null;
@@ -208,11 +212,14 @@ public class FieldLootLedgerTest {
       long[] before = stockGoods(t);
       long[] pileGoods = fl.goods.clone();
       int n0 = reg.fieldLoot.size();
+      long mGoods0 = sum(m.goods);
       maintenance(reg, b);
       ck(reg.fieldLoot.size() == n0 - 1, "загрузка: куча найдена мародёром после load");
-      boolean moved = true;
-      for (Good g : Good.ALL) if (t.get(g) - before[g.ordinal()] != pileGoods[g.ordinal()]) moved = false;
-      ck(moved, "загрузка: вещи кучи переведены в склад фракции мародёра");
+      // А52 ред.2 (штаб 11.12): вещи — в личный набор мародёра, склад фракции не тронут.
+      boolean stockUntouched = true;
+      for (Good g : Good.ALL) if (t.get(g) != before[g.ordinal()]) stockUntouched = false;
+      ck(stockUntouched, "загрузка: склад фракции не тронут (А52 ред.2 — вещи в личный набор)");
+      ck(sum(m.goods) - mGoods0 == sum(pileGoods), "загрузка: вещи кучи — в личный набор мародёра после load");
       ck(b.audit().isEmpty(), "загрузка: audit пуст после подбора");
     }
     // save→load→step: продолжение после загрузки идентично непрерывному прогону
