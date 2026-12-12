@@ -16,8 +16,9 @@ import java.util.List;
  *   Record.goods (long[]), Record.money (long) — теневые трофеи;
  *   Record.deathDay (int, -1 до гибели), Record.deathCause (String);
  *   PersonRegistry.fieldLoot (List), PersonRegistry.archive (List), PersonRegistry.CARRY_MAX (int).
- * Вещи при гибели берутся со склада фракции (физический источник, через exported/imported); деньги
- * при себе и кучи «на поле» — теневые (реестр не сохраняется до шага 5–6, SAVE_VERSION не поднимается).
+ * Вещи при гибели — личный набор, выданный при появлении (А51); А52: выдача и гибель — внутренние
+ * переводы, наборы и кучи входят в totals() (exported/imported не растут). Деньги при себе — разметка
+ * в кассе; кучи и наборы сохраняются с реестром (А49, v29).
  */
 public class DeathInheritanceTest {
   static int f = 0;
@@ -108,7 +109,7 @@ public class DeathInheritanceTest {
     ck(s.audit().isEmpty(), "победитель: audit пуст");
   }
 
-  /** Личный тайник — другу (Э6-08 нет), иначе группе: доля припасов и денег на склад базы, через учёт. */
+  /** Личный тайник — другу (Э6-08 нет), иначе группе: доля припасов на склад базы (А52: внутренний перевод). */
   static void stashToGroup() {
     Simulation s = Scenarios.create("zone", 13);
     s.step(40);
@@ -123,11 +124,12 @@ public class DeathInheritanceTest {
       s.people.kill(s, q.id, "погиб");
       long dg = stockSum(heir) - g0, dm = heir.money - m0;
       long di = sum(s.ledger.imported) - i0, dmm = s.ledger.moneyMinted - mm0;
-      if (dg != di || dm != dmm) accounted = false;
+      // А52: набор уже в totals() — возврат тайника внутренний перевод, imported не растёт
+      if (di != 0 || dm != dmm) accounted = false;
       if (dg > 0 || dm > 0) exercised = true;
       if (exercised) break;
     }
-    ck(accounted, "тайник: приход группе учтён (imported = прирост склада наследника)");
+    ck(accounted, "тайник: приход группе — внутренний перевод из набора (imported не растёт)");
     ck(exercised, "тайник: группа реально получила долю погибшего (друга нет — Э6-08)");
     ck(s.audit().isEmpty(), "тайник: audit пуст");
   }
@@ -263,7 +265,11 @@ public class DeathInheritanceTest {
 
   // ------------------------------------------------------------------ вспомогательные
 
-  /** Полная сумма системы: склады + worldLoot + хабар и тайник записей (деньги: склады + worldRubles + при себе). */
+  /**
+   * Полная сумма системы (А52, однократный учёт): totals() уже включает склады, наборы «на людях»
+   * и кучи на поле (деньги куч — там же); отдельно добавляется только книга Э1-17 (worldLoot/worldRubles).
+   * Кошель живого — разметка в кассе, отдельной суммой не входит.
+   */
   static long[] systemTotal(Simulation s) {
     long[] stocks = new long[G];
     long stockMoney;
@@ -275,14 +281,6 @@ public class DeathInheritanceTest {
     long[] out = new long[G + 1];
     for (Good g : Good.ALL) out[g.ordinal()] = stocks[g.ordinal()] + s.ledger.worldLoot[g.ordinal()];
     out[G] = stockMoney + s.ledger.worldRubles;
-    for (PersonRegistry.Record r : s.people.registry.records) {
-      long[] cg = (long[]) fld(r, "goods");
-      if (cg != null) for (Good g : Good.ALL) out[g.ordinal()] += cg[g.ordinal()];
-      Long cm = (Long) fld(r, "money");
-      if (cm != null) out[G] += cm;
-    }
-    long[] field = fieldTotal(s);
-    for (int i = 0; i <= G; i++) out[i] += field[i];
     return out;
   }
 

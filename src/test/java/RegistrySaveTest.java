@@ -114,6 +114,22 @@ public class RegistrySaveTest {
   static void oldVersionRebuild() {
     Simulation z = Scenarios.create("zone", 3);
     z.step(30);
+    // А52: наборы и кучи входят в totals(); подлинная v28 их не содержит (реестр появился в v29).
+    // Возвращаем их в склад/кассу внутренним переводом — иначе гибрид «новые товары в старом формате»
+    // теряет товар при перестроении реестра и аудит не сходится.
+    PersonRegistry zr = z.people.registry;
+    for (PersonRegistry.Record r : zr.records) {
+      Stock st = stockOfFaction(z, r.faction);
+      for (Good g : Good.ALL) { st.add(g, (int) r.goods[g.ordinal()]); r.goods[g.ordinal()] = 0; }
+    }
+    for (PersonRegistry.FieldLoot fl : zr.fieldLoot) {
+      int faction = 0;
+      for (PersonRegistry.Record r : zr.records) if (r.personId == fl.personId) { faction = r.faction; break; }
+      Stock st = stockOfFaction(z, faction);
+      for (Good g : Good.ALL) st.add(g, (int) fl.goods[g.ordinal()]);
+      st.money += fl.money;
+    }
+    zr.fieldLoot.clear();
     Simulation t = Simulation.load(withVersion(z.save(), 28));
     ck(t.resetFromVersion == -1 && t.day == 30, "старая версия: Зона v28 не сбрасывается");
     ck(!t.people.registry.records.isEmpty(), "старая версия: реестр перестроен из счётчиков (записи есть)");
@@ -123,6 +139,13 @@ public class RegistrySaveTest {
   }
 
   // ------------------------------------------------------------------ вспомогательные
+
+  /** Склад/касса фракции, иначе вольные (как PersonRegistry.treasuryOf). */
+  static Stock stockOfFaction(Simulation s, int faction) {
+    if (faction >= 0 && faction < s.factions.size()) return s.factions.get(faction).stock;
+    for (Group g : s.groups) if (g.isFree()) return g.stock;
+    return s.factions.get(0).stock;
+  }
 
   static String withVersion(String data, int v) {
     byte[] b = Base64.getDecoder().decode(data);
