@@ -30,6 +30,7 @@ public final class Faction {
     /** Карточка 054: только гарнизон южного блокпоста — ИИ не действует (ни войн, ни отрядов, ни захвата). */
     public boolean garrisonOnly;
 
+    /** А53: численность — производная от живых записей реестра (пересчёт в конце дня, PersonRegistry.sync); расхождение ловит audit(). */
     public int members;
     /** Э2-17 (К10): группы фракции; members — сумма по группам (синхронизация в конце дня). */
     public final List<Group> groups = new ArrayList<>();

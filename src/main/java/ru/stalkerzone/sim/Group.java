@@ -31,6 +31,7 @@ public final class Group {
     public final List<Integer> nodes = new ArrayList<>();
     /** Склад и касса группы (деньги — {@link Stock#money}). */
     public final Stock stock = new Stock();
+    /** А53: численность — производная от живых записей реестра группы (пересчёт в конце дня, PersonRegistry.sync). */
     public int members;
     /** Лидер из существующего ростера; назначается симуляцией, сохраняется как id. */
     public Person leader;
