@@ -7,8 +7,8 @@ import java.util.Objects;
  * А49: секция сохранения реестра населения (SAVE_VERSION 29). Записи (PersonId, имя, группа, роль,
  * состояние, позиция, день), книга населения, трофеи, кучи на поле и архив переживают загрузку;
  * save → load → step детерминирован (побайтово равен непрерывному прогону). После загрузки кучи
- * находят мародёров, дни и причины гибели сохранены. Старые версии без секции (Зона v28) не
- * сбрасываются: реестр перестраивается сверкой в load() прежним порядком.
+ * находят мародёров, дни и причины гибели сохранены. А58 (v30): старые версии (Зона v28)
+ * пересоздаются с тем же сидом — единая шкала денег, цены рынка в сохранении не мигрируются.
  */
 public class RegistrySaveTest {
   static int f = 0;
@@ -110,42 +110,19 @@ public class RegistrySaveTest {
     ck(t.audit().isEmpty() && tr.audit(t).isEmpty(), "архив: после загрузки симуляция идёт, аудит пуст");
   }
 
-  /** Зона v28 (без секции реестра) не сбрасывается: реестр перестраивается сверкой в load(). */
+  /** А58 (v30): Зона v28 (без секции реестра) пересоздаётся с тем же сидом — цены рынка не мигрируются. */
   static void oldVersionRebuild() {
     Simulation z = Scenarios.create("zone", 3);
     z.step(30);
-    // А52: наборы и кучи входят в totals(); подлинная v28 их не содержит (реестр появился в v29).
-    // Возвращаем их в склад/кассу внутренним переводом — иначе гибрид «новые товары в старом формате»
-    // теряет товар при перестроении реестра и аудит не сходится.
-    PersonRegistry zr = z.people.registry;
-    for (PersonRegistry.Record r : zr.records) {
-      Stock st = stockOfFaction(z, r.faction);
-      for (Good g : Good.ALL) { st.add(g, (int) r.goods[g.ordinal()]); r.goods[g.ordinal()] = 0; }
-    }
-    for (PersonRegistry.FieldLoot fl : zr.fieldLoot) {
-      int faction = 0;
-      for (PersonRegistry.Record r : zr.records) if (r.personId == fl.personId) { faction = r.faction; break; }
-      Stock st = stockOfFaction(z, faction);
-      for (Good g : Good.ALL) st.add(g, (int) fl.goods[g.ordinal()]);
-      st.money += fl.money;
-    }
-    zr.fieldLoot.clear();
     Simulation t = Simulation.load(withVersion(z.save(), 28));
-    ck(t.resetFromVersion == -1 && t.day == 30, "старая версия: Зона v28 не сбрасывается");
-    ck(!t.people.registry.records.isEmpty(), "старая версия: реестр перестроен из счётчиков (записи есть)");
-    ck(t.people.registry.audit(t).isEmpty(), "старая версия: перестроенный реестр сходится со счётчиками");
+    ck(t.resetFromVersion == 28 && t.day == 0 && t.seed == 3, "старая версия: Зона v28 пересоздана с тем же сидом (А58)");
     t.step(10);
-    ck(t.audit().isEmpty() && t.people.registry.audit(t).isEmpty(), "старая версия: после загрузки симуляция идёт, аудит пуст");
+    ck(!t.people.registry.records.isEmpty(), "старая версия: реестр нового мира построен (записи есть)");
+    ck(t.people.registry.audit(t).isEmpty(), "старая версия: реестр сходится со счётчиками");
+    ck(t.audit().isEmpty(), "старая версия: после загрузки симуляция идёт, аудит пуст");
   }
 
   // ------------------------------------------------------------------ вспомогательные
-
-  /** Склад/касса фракции, иначе вольные (как PersonRegistry.treasuryOf). */
-  static Stock stockOfFaction(Simulation s, int faction) {
-    if (faction >= 0 && faction < s.factions.size()) return s.factions.get(faction).stock;
-    for (Group g : s.groups) if (g.isFree()) return g.stock;
-    return s.factions.get(0).stock;
-  }
 
   static String withVersion(String data, int v) {
     byte[] b = Base64.getDecoder().decode(data);

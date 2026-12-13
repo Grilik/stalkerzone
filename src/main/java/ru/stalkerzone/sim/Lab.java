@@ -43,11 +43,11 @@ public final class Lab {
     /** Награда институтов игроку за одну часть данных. */
     public long playerReward() {
         return switch (tier) {
-            case 1 -> 3000;
-            case 2 -> 6000;
-            case 3 -> 9000;
-            case 4 -> 14000;
-            default -> 25000;
+            case 1 -> 24000;
+            case 2 -> 48000;
+            case 3 -> 72000;
+            case 4 -> 112000;
+            default -> 200000;
         };
     }
 

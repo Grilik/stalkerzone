@@ -295,7 +295,7 @@ public final class KordonScenario {
             }
             f.stock.add(Good.MEDS, m * 2);
             f.stock.add(Good.MATERIALS, m * KordonBalance.HOMELAND_MATERIALS_PER_MEMBER);
-            f.stock.money = f.raider ? KordonBalance.BANDIT_START_MONEY : f.military ? 12000 : 8000;
+            f.stock.money = f.raider ? KordonBalance.BANDIT_START_MONEY : f.military ? 96000 : 64000;
         }
         // стартовые рынки торговцев
         for (Node n : nodes) {
@@ -335,8 +335,8 @@ public final class KordonScenario {
         // «деревня ← Свиноферма» задан связью Э2-21 (kordonLinks), не дублируется.
         NeutralBase villageBase = new NeutralBase(VILLAGE, village.name);
         villageBase.traderNode = BUNKER;
-        villageBase.stock.money = 5000;
-        villageBase.purse.money = 4000;
+        villageBase.stock.money = 40000;
+        villageBase.purse.money = 32000;
         villageBase.stock.add(Good.FOOD, 60);
         villageBase.stock.add(Good.AMMO, 40);
         villageBase.stock.add(Good.MEDS, 20);
@@ -453,15 +453,15 @@ public final class KordonScenario {
         ls.add(new GroupLink("loners-farm", "free-stalkers", GroupLink.Kind.PROTECTION)
                 .support(false, false, true).splitTendency(0.15));
         ls.add(new GroupLink("loners-farm", "loners-wagon", GroupLink.Kind.CONTRACT)
-                .share(0.10).support(true, true, false).splitTendency(0.2).income(60));
+                .share(0.10).support(true, true, false).splitTendency(0.2).income(480));
         ls.add(new GroupLink("loners-farm", "loners-hole", GroupLink.Kind.CONTRACT)
-                .share(0.15).support(true, true, false).splitTendency(0.45).income(90));
+                .share(0.15).support(true, true, false).splitTendency(0.45).income(720));
         ls.add(new GroupLink("loners-farm", "loners-guides", GroupLink.Kind.CONTRACT)
-                .share(0.20).support(false, true, false).splitTendency(0.8).income(150));
+                .share(0.20).support(false, true, false).splitTendency(0.8).income(1200));
         ls.add(new GroupLink("military-south", "military-bridge", GroupLink.Kind.ORDER)
                 .support(true, true, false).splitTendency(0.1));
         ls.add(new GroupLink("bandits-atp", "bandits-hook", GroupLink.Kind.TRIBUTE)
-                .share(0.50).support(true, true, false).splitTendency(0.85).income(200));
+                .share(0.50).support(true, true, false).splitTendency(0.85).income(1600));
         return ls;
     }
 

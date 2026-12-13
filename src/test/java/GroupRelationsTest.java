@@ -174,15 +174,15 @@ public class GroupRelationsTest {
     l.step(30);
     ck(s.save().equals(l.save()), "после загрузки симуляция идёт так же (30 дней)");
 
-    // сохранение без секции групп (v25): Зона грузится без сброса, группы — из сценария
+    // А58 (v30): единая шкала денег — Зона v25 тоже пересоздаётся с тем же сидом, группы из сценария
     Simulation z = Scenarios.create("zone", 3);
     z.step(12);
     Simulation zl = Simulation.load(withVersion(z.save(), 25));
-    ck(zl.resetFromVersion == -1 && zl.day == 12, "Зона v25 (без секции групп): загрузка без сброса, день 12");
+    ck(zl.resetFromVersion == 25 && zl.day == 0 && zl.seed == 3, "Зона v25 (без секции групп): пересоздана с тем же сидом (А58)");
     ck(zl.groups.size() == zl.factions.size(), "Зона v25: группы из сценария (одна на фракцию)");
     boolean zsum = true;
     for (Faction x : zl.factions) if (x.groupMembers() != x.members) zsum = false;
-    ck(zsum, "Зона v25: члены групп согласованы с загруженной численностью фракций");
+    ck(zsum, "Зона v25: члены групп согласованы с численностью фракций нового мира");
     // Кордон v25 — пересоздание с тем же сидом (политика версий Кордона), состав групп из сценария
     Simulation k = Scenarios.create("kordon", 9);
     k.step(8);

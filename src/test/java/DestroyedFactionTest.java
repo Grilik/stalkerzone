@@ -154,7 +154,8 @@ public class DestroyedFactionTest {
         s.people.transit.add(w);
         s.step(1);
         ck(duty.members == 0, "новичок: дошедший до мёртвой базы не воскресил фракцию");
-        ck(s.people.transit.isEmpty() || s.people.transit.stream().noneMatch(x -> x.dest == duty.id && x.leg >= x.path.length - 1),
+        // А58: проверяем именно этого новичка — фоновые прохожие к мёртвой базе не относятся к проверке
+        ck(!s.people.transit.contains(w) || w.dest != duty.id,
                 "новичок: ушёл к другой фракции или из Зоны");
         ck(s.audit().isEmpty(), "новичок: audit пуст");
     }

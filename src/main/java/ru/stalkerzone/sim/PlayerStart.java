@@ -32,7 +32,7 @@ public final class PlayerStart {
     public record Kit(KitItem kind, int count) {}
 
     /** Стартовые деньги новичка (карточка 025): хватает на первые покупки у торговца. */
-    public static final int START_RUBLES = 2000;
+    public static final int START_RUBLES = 16000;
 
     /** Стартовый набор новичка: ПМ с двумя магазинами, нож, куртка, бинты, аптечка, еда, КПК, болты, детектор, деньги. */
     public static final Kit[] KIT = {

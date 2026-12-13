@@ -85,14 +85,14 @@ public class GroupLinksTest {
     Simulation s = Scenarios.create("kordon_war", 5);
     Group wagon = byId(s, "loners-wagon"), farm = byId(s, "loners-farm");
     GroupLink l = link(s, "loners-wagon");
-    mint(s, wagon.stock, 500);
-    mint(s, farm.stock, 1000);
+    mint(s, wagon.stock, 4000);
+    mint(s, farm.stock, 8000);
     long total0 = s.totalMoney();
     l.settle(s, new Random(1));
     ck(s.audit().isEmpty(), "доля: аудит сходится после расчёта");
     ck(s.totalMoney() == total0 + l.incomeRate, "доля: сумма денег изменилась только на приход услуги (mint), передача сохраняется");
     long due = Math.round(l.incomeRate * l.share);
-    ck(wagon.stock.money == 500 + l.incomeRate - due, "доля ушла из кассы зависимой ровно на долю");
+    ck(wagon.stock.money == 4000 + l.incomeRate - due, "доля ушла из кассы зависимой ровно на долю");
     boolean convoy = false;
     for (Convoy c : s.logistics.convoys) if ("loners-farm".equals(c.forGroup) && c.cargo.money == due) convoy = true;
     ck(convoy, "доля едет конвоем с адресатом-группой (существующий маршрут, без новых рёбер)");
@@ -102,7 +102,7 @@ public class GroupLinksTest {
     for (Faction x : s.factions) x.garrisonOnly = true;
     s.step(15);
     ck(s.logistics.convoysArrived > 0, "конвой доли дошёл");
-    ck(farm.stock.money > 900, "доля дошла до кассы ведущей (снабжение не съело кассу): " + farm.stock.money);
+    ck(farm.stock.money > 7200, "доля дошла до кассы ведущей (снабжение не съело кассу): " + farm.stock.money);
     ck(s.audit().isEmpty(), "доля: аудит после доставки");
 
     // курьером — у неподвижного гарнизона (Малый Кордон: отряды запрещены, карточки 054/057)
@@ -110,7 +110,7 @@ public class GroupLinksTest {
     k.factions.get(ZoneScenario.LONERS).garrisonOnly = true;
     Group kw = byId(k, "loners-wagon"), kf = byId(k, "loners-farm");
     GroupLink kl = link(k, "loners-wagon");
-    mint(k, kw.stock, 500);
+    mint(k, kw.stock, 4000);
     int convoys0 = k.logistics.convoys.size();
     kl.settle(k, new Random(1));
     long dueK = Math.round(kl.incomeRate * kl.share);
@@ -316,7 +316,7 @@ public class GroupLinksTest {
     Simulation z = Scenarios.create("zone", 3);
     z.step(12);
     Simulation zl = Simulation.load(withVersion(z.save(), 26));
-    ck(zl.resetFromVersion == -1 && zl.day == 12 && zl.groupLinks.isEmpty(), "Зона v26 (без секции связей): загрузка без сброса");
+    ck(zl.resetFromVersion == 26 && zl.day == 0 && zl.seed == 3 && zl.groupLinks.isEmpty(), "Зона v26 (без секции связей): пересоздана с тем же сидом (А58), связей нет");
     Simulation k = Scenarios.create("kordon", 9);
     k.step(8);
     Simulation kl = Simulation.load(withVersion(k.save(), 26));

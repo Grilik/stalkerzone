@@ -15,7 +15,7 @@ public final class ScorcherProject {
     public static final double RESEARCH_GOAL = 100;
     public static final int ATTEMPT_COOLDOWN = 45;
     public static final int ESCORT = 10;
-    public static final long ESCORT_FEE = 1500;
+    public static final long ESCORT_FEE = 12000;
     public static final double[] STAGE_ODDS = {0.60, 0.50, 0.45};
     public static final String[] STAGE_NAMES = {"подход через аномалии", "пси-поле", "комплекс Выжигателя"};
 
@@ -36,8 +36,8 @@ public final class ScorcherProject {
         if (sci == null || sci.members < 3) return;
 
         // гранты институтов с Большой земли
-        sim.ledger.moneyMinted += 60;
-        sci.stock.money += 60;
+        sim.ledger.moneyMinted += 480;
+        sci.stock.money += 480;
 
         if (research < RESEARCH_GOAL) {
             double rate = 0.12 * sci.members / 25.0;

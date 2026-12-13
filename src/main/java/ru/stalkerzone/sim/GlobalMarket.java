@@ -232,7 +232,7 @@ public final class GlobalMarket {
     /** Учёные заказывают через институт то, чего не хватает для исследований и жизни бункера. */
     void scientistsOrder(Simulation s, Faction sci, Random r) {
         if (sci == null || sci.members < 3 || s.nodes.get(sci.baseNode).owner != sci.id) return;
-        long budget = (sci.stock.money - 800) / 2;
+        long budget = (sci.stock.money - 6400) / 2;
         for (Good g : new Good[] {Good.FOOD, Good.MEDS, Good.PARTS, Good.MATERIALS}) {
             if (budget <= 0) return;
             int target = g == Good.PARTS ? Math.max(sci.targetOf(g), 120) : sci.targetOf(g);

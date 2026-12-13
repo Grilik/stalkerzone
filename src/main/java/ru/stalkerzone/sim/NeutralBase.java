@@ -46,20 +46,20 @@ public final class NeutralBase {
 
     // --- экономика (переводы и границы Ledger) ---
     /** Плата за ночь с постояльца. */
-    public static final long LODGING_FEE = 30;
+    public static final long LODGING_FEE = 240;
     /** Плата за хранение вещей (ячейка склада). */
-    public static final long STORAGE_FEE = 12;
+    public static final long STORAGE_FEE = 96;
     /** Плата за лечение у медика. */
-    public static final long HEALING_FEE = 40;
+    public static final long HEALING_FEE = 320;
     /** Плата за ремонт у техника. */
-    public static final long REPAIR_FEE = 50;
+    public static final long REPAIR_FEE = 400;
     /** Плата дежурным и добровольцам за заказы с доски (возврат денег гостям). */
-    public static final long ORDERS_PAY = 80;
+    public static final long ORDERS_PAY = 640;
     /** Доля кассы базы с оборота торговца Сидоровича (недельный перевод из его кассы). */
     public static final double TRADE_SHARE = 0.10;
     /** Караван с Большой земли: еды за раз, стоимость (сжигается), пошлина военным (перевод), период дней. */
     public static final int CARAVAN_FOOD = 40;
-    public static final long CARAVAN_COST = 600, CARAVAN_TOLL = 120;
+    public static final long CARAVAN_COST = 4800, CARAVAN_TOLL = 960;
     public static final int CARAVAN_PERIOD = 5;
     /** Смена дежурных (вольные по очереди). */
     public static final int GUARD_ROTATION_DAYS = 4;
@@ -209,7 +209,7 @@ public final class NeutralBase {
             Stock mk = s.nodes.get(traderNode).market;
             if (stock.get(Good.AMMO) < 30 && mk.get(Good.AMMO) > 0) {
                 int q = Math.min(10, mk.get(Good.AMMO));
-                long price = q * 10L;
+                long price = q * 80L;
                 if (stock.money >= price) {
                     Stock.move(mk, stock, Good.AMMO, q);
                     Stock.moveMoney(stock, mk, price);
@@ -218,7 +218,7 @@ public final class NeutralBase {
             }
             if (stock.get(Good.MEDS) < 10 && mk.get(Good.MEDS) > 0) {
                 int q = Math.min(5, mk.get(Good.MEDS));
-                long price = q * 20L;
+                long price = q * 160L;
                 if (stock.money >= price) {
                     Stock.move(mk, stock, Good.MEDS, q);
                     Stock.moveMoney(stock, mk, price);

@@ -18,8 +18,8 @@ public class CanonEconomyTest {
         dues,bribes,export,maxTrader,sumFaction/Math.max(1,samples));
     ck(audit,"аудит сходится");
     ck(dues>0 && bribes>0 && export>0,"касса торговцев уходит крыше, военным и за Периметр");
-    ck(maxTrader<75000,"торговцы не копят сверх меры (было до 85 тыс.)");
-    ck(sumFaction/Math.max(1,samples)>1500,"у группировок появились деньги (крыша платит)");
+    ck(maxTrader<600000,"торговцы не копят сверх меры (А58: шкала ×8, было 75 тыс. до ×8)");
+    ck(sumFaction/Math.max(1,samples)>12000,"у группировок появились деньги (крыша платит)");
     Simulation s=ZoneScenario.create(2); Faction mil=s.military(); long m0=mil.stock.money; int a0=mil.stock.get(Good.ARTIFACT);
     s.playerBribe(mil,500); s.playerConfiscated(mil,Good.ARTIFACT,3);
     ck(mil.stock.money==m0+500 && mil.stock.get(Good.ARTIFACT)==a0+3 && s.audit().isEmpty(),"взятка и конфискация на посту идут военным через учёт");

@@ -30,7 +30,7 @@ public class PdaKordonTest {
     /** Снимок Кордона: три прохода с ценой (только мост платный) и опасностью. */
     static void findsProchody() {
         Simulation s = Scenarios.create("kordon", 1);
-        String text = PdaSnapshot.build(s, "Тестер", s.day, 0, 0, 0, 0, ZoneBounds.fromNodes(s.nodes), 120);
+        String text = PdaSnapshot.build(s, "Тестер", s.day, 0, 0, 0, 0, ZoneBounds.fromNodes(s.nodes), 960);
         List<String[]> pass = lines(text, "X");
         ck(pass.size() == 3, "снимок КПК: метки трёх проходов через насыпь (нашли " + pass.size() + ")");
         ck(has(pass, "Туннель с электрами"), "снимок КПК: проход «Туннель с электрами» есть");
@@ -41,7 +41,7 @@ public class PdaKordonTest {
         String[] bridge = get(pass, "Разрушенный мост");
         String[] tunnel = get(pass, "Туннель с электрами");
         String[] hole = get(pass, "Дыра в заборе");
-        ck(bridge != null && "120".equals(bridge[4]), "снимок КПК: пошлина за мост 120 руб.");
+        ck(bridge != null && "960".equals(bridge[4]), "снимок КПК: пошлина за мост 960 руб.");
         ck(tunnel != null && "0".equals(tunnel[4]), "снимок КПК: туннель без пошлины");
         ck(hole != null && "0".equals(hole[4]), "снимок КПК: дыра без пошлины");
         ck(tunnel != null && "1".equals(tunnel[5]), "снимок КПК: опасность туннеля — средняя (1)");

@@ -229,13 +229,13 @@ public final class ZoneScenario {
             if (f.scientist) f.stock.add(Good.PROTO, 3);
             f.stock.add(Good.MEDS, m * 2);
             f.stock.add(Good.MATERIALS, f.fanatic ? 0 : m);
-            f.stock.money = f.fanatic ? 0 : f.military ? 6000 : f.scientist ? 4000 : 3000;
+            f.stock.money = f.fanatic ? 0 : f.military ? 48000 : f.scientist ? 32000 : 24000;
         }
         // стартовые рынки торговцев
         for (Node n : nodes) {
             if (!n.trader) continue;
             for (Good gd : Good.ALL) n.market.qty[gd.ordinal()] = (int) (n.target[gd.ordinal()] * 0.8);
-            n.market.money = 20000;
+            n.market.money = 160000;
         }
 
         Simulation sim = new Simulation(seed, nodes, g, factions, h);

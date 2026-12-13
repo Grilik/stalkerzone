@@ -364,7 +364,7 @@ public final class People {
         if (s.day % 10 == 0) {
             for (Faction f : s.factions) {
                 if (f.isService() || !f.takesNewcomers || f.members < 1) continue;
-                long stipend = Math.min(2000, (long) f.members * 60);
+                long stipend = Math.min(16000, (long) f.members * 480);
                 f.stock.money += stipend;
                 s.ledger.moneyMinted += stipend;
             }
@@ -447,7 +447,7 @@ public final class People {
 
     private void join(Simulation s, Walker w, Random r) {
         Faction f = s.factions.get(w.dest);
-        long fee = s.gatewayNode > 0 ? KordonBalance.JOIN_FEE : 120;
+        long fee = s.gatewayNode > 0 ? KordonBalance.JOIN_FEE : 960;
         boolean room = s.housingOf(f) > f.members;
         // К2 (правило C): уничтоженную группировку новичок не «воскрешает» молча — ищет другую или уходит
         if (!room || f.stock.money < fee || !f.takesNewcomers || f.members < 1) {

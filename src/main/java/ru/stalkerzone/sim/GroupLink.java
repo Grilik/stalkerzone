@@ -154,12 +154,12 @@ public final class GroupLink {
             else tension += 0.02;
         }
         if (supportSupply) {
-            long need = dep.members * 2L;
+            long need = dep.members * 16L;
             long pay = Math.min(need, lead.stock.money);
             if (pay == 0 && kind == Kind.ORDER && lead.faction >= 0) {
                 // приказ: снабжение сверху со склада фракции ведущей (сверх оперативного резерва)
                 Faction lf = s.factions.get(lead.faction);
-                pay = Math.min(need, Math.max(0, lf.stock.money - lf.members * 8L));
+                pay = Math.min(need, Math.max(0, lf.stock.money - lf.members * 64L));
                 if (pay > 0) { lf.stock.money -= pay; lead.stock.money += pay; }
             }
             if (pay > 0) {

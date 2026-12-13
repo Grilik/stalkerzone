@@ -33,7 +33,7 @@ public final class Simulation {
     };
 
     /** Версия формата сохранения. Менять только вместе с чтением старых версий в {@link #load}. */
-    public static final int SAVE_VERSION = 29; // v29 (А49): секция-хвост реестра населения (записи, книга, трофеи, кучи, архив); Кордон v<29 пересоздаётся
+    public static final int SAVE_VERSION = 30; // v30 (А58): единая шкала денег ×8; цены рынка в сохранении не мигрируются — оба сценария v<30 пересоздаются
 
     public final long seed;
     public int day;
@@ -830,7 +830,7 @@ public final class Simulation {
     public static final int[] UP_PARTS = {0, 12, 40, 100};
     public static final int[] UP_WORK = {0, 6, 14, 28};
     public static final int[] UP_GEAR = {0, 0, 0, 3};
-    static final int BUILDER_WAGE = 12;
+    static final int BUILDER_WAGE = 96;
 
     /** Склад, из которого берутся материалы на точке: на базе — склад фракции, иначе склад точки. */
     private Stock siteStock(Faction f, int node) {
@@ -883,7 +883,7 @@ public final class Simulation {
             Stock st = siteStock(f, b.node);
             double step = Math.min(10, 100 - b.hp);
             int units = (int) Math.ceil(step / 10.0 * (1 + b.level));
-            long money = (long) (step / 10.0 * 15 * b.level);
+            long money = (long) (step / 10.0 * 120 * b.level);
             Good g = st.get(Good.MATERIALS) >= units ? Good.MATERIALS : Good.PARTS;
             if (st.get(g) < units + (g == Good.PARTS ? f.members : 0) || !f.fanatic && st.money < money) continue;
             ledger.destroyed[g.ordinal()] += st.take(g, units);
@@ -942,7 +942,7 @@ public final class Simulation {
             if (b.level > 0 && b.hp < 80) continue;
             // закладывают стройку, когда есть на что держать бригаду; материалы докупят и довезут
             long payroll = (long) UP_WORK[target] * BUILDER_WAGE * 2;
-            if (f.stock.money < payroll + f.members * 10L) continue;
+            if (f.stock.money < payroll + f.members * 80L) continue;
             if (Arms.gearUnits(f.stock) < UP_GEAR[target]) continue;
             Doctrine d = f.doctrine;
             double w = switch (b.type) {
@@ -1127,7 +1127,7 @@ public final class Simulation {
             ledger.exported[row[0]] += took;
             out[row[0]] = took;
         }
-        long money = Math.min(f.stock.money, 20 + r.nextInt(60));
+        long money = Math.min(f.stock.money, 160 + r.nextInt(480));
         f.stock.money -= money;
         ledger.moneyBurned += money;
         out[G] = (int) money;
@@ -2017,7 +2017,7 @@ public final class Simulation {
         // снаряжение: 8 деталей -> 1 комплект (оставляем запас деталей под патроны).
         // Это фракционное: костюмы и оружие под задачи своей группировки, собранные в Зоне
         // когда касса пуста, мастерская работает и на продажу: кустарное скупают торговцы
-        int gearGoal = (int) Math.ceil(f.targetOf(Good.GEAR) * (s.money < m * 30L ? 1.0 + 0.6 * f.doctrine.mercantile : 1.0));
+        int gearGoal = (int) Math.ceil(f.targetOf(Good.GEAR) * (s.money < m * 240L ? 1.0 + 0.6 * f.doctrine.mercantile : 1.0));
         if (!f.military && s.get(Good.GEAR) < gearGoal && s.get(Good.PARTS) >= 8 + m * 2) {
             int batches = Math.min(Math.max(1, (int) Math.round(m / 25.0 * f.prio[1] * eff)), (s.get(Good.PARTS) - m * 2) / 8);
             if (batches > 0) {
@@ -2059,9 +2059,9 @@ public final class Simulation {
         }
         if (f.takesNewcomers) return; // приходят только новички через Кордон (People)
         if (f.members >= cap) return;
-        if (f.stock.money < 400 || f.stock.get(Good.FOOD) < f.members * 2) return;
+        if (f.stock.money < 3200 || f.stock.get(Good.FOOD) < f.members * 2) return;
         int add = Math.min(2, cap - f.members);
-        long cost = 120L * add;
+        long cost = 960L * add;
         f.stock.money -= cost;
         ledger.moneyBurned += cost;
         f.members += add;
@@ -2103,7 +2103,7 @@ public final class Simulation {
             s.money += n.mainlandRevenue;
             ledger.moneyMinted += n.mainlandRevenue;
         }
-        long free = s.money - 6000;
+        long free = s.money - 48000;
         if (free > 0) {
             Faction roof = n.owner >= 0 && n.owner < factions.size() ? factions.get(n.owner) : null;
             if (roof != null && !roof.fanatic) {
@@ -2118,8 +2118,8 @@ public final class Simulation {
                 traderBribes += bribe;
             }
         }
-        if (s.money > 25000) {
-            long out = (s.money - 25000) * 6 / 100;
+        if (s.money > 200000) {
+            long out = (s.money - 200000) * 6 / 100;
             s.money -= out;
             ledger.moneyBurned += out;
             traderExport += out;
@@ -2267,7 +2267,7 @@ public final class Simulation {
             int i = g.ordinal();
             buyBudget += (long) Math.max(0, t.sell()[i]) * buyPrice(hub, g);
         }
-        long courierBudget = Math.min(buyBudget + 200, Math.max(0, mk.money - hub.cashReserve) / 3);
+        long courierBudget = Math.min(buyBudget + 1600, Math.max(0, mk.money - hub.cashReserve) / 3);
         Stock.moveMoney(mk, c.cargo, courierBudget);
 
         buyer.lastDispatch = day;
@@ -2286,7 +2286,7 @@ public final class Simulation {
         // базы не захватываются; только Монолит может разгромить чужую базу
         if (n.owner >= 0 && factions.get(n.owner).baseNode == n.id && !f.fanatic) return;
         if (minDistFromOwned(f, nodeId) > 3) return;
-        if (readiness(f) < 0.5 || (!f.fanatic && f.stock.money < f.members * 5L)) return;
+        if (readiness(f) < 0.5 || (!f.fanatic && f.stock.money < f.members * 40L)) return;
 
         f.phase = Phase.WAR;
         f.phaseDays = 0;
@@ -3207,6 +3207,8 @@ public final class Simulation {
             if (version < 28 && Scenarios.isKordon(scenario)) return reset(scenario, seed, version);
             // v29 (А49): секция реестра населения — Кордон начинается заново с тем же сидом, Зона не сбрасывается
             if (version < 29 && Scenarios.isKordon(scenario)) return reset(scenario, seed, version);
+            // v30 (А58): единая шкала денег ×8 — цены рынка в сохранении не мигрируются, оба сценария начинаются заново с тем же сидом
+            if (version < 30) return reset(scenario, seed, version);
             // v11: кустарное, прототипы и снаряжение с Большой земли (три новых товара в конце списка)
             Good.readCount = version >= 11 ? Good.ALL.length : 7;
             Simulation sim = Scenarios.create(scenario, seed);

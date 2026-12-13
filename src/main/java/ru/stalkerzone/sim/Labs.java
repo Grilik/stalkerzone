@@ -102,7 +102,7 @@ public final class Labs {
         expeditionsWon++;
         int part = firstFree(l);
         l.recovered |= 1 << part;
-        long grant = 1200L * l.tier;
+        long grant = 9600L * l.tier;
         f.stock.money += grant;
         s.ledger.moneyMinted += grant;
         f.exp = Math.min(100, f.exp + 2);

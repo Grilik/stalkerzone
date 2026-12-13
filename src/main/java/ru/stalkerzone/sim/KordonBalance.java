@@ -130,7 +130,7 @@ public final class KordonBalance {
     /** Шанс, что сталкер уходит из Зоны через выход (за день, от численности фракции). */
     public static final double LEAVE_ZONE_RATE = 0.0002;
     /** Плата за приём новичка (сжигается через Ledger). */
-    public static final long JOIN_FEE = 30;
+    public static final long JOIN_FEE = 240;
     /**
      * Приток стройматериалов с Большой земли на человека (карточка 034): с ним постройки на узлах Кордона
      * успевают подниматься за считанные дни, а не ждут редких докупок у торговца.
@@ -140,7 +140,7 @@ public final class KordonBalance {
      * Касса Бандитов на старте (карточка 034): у нанимающей стороны должны быть деньги на засаду и вылазки,
      * иначе заказы Бандитов не выставляются и доска Кордона простаивает. Остальные — по прежним ставкам.
      */
-    public static final long BANDIT_START_MONEY = 20000;
+    public static final long BANDIT_START_MONEY = 160000;
     /**
      * Через сколько дней группировка Кордона закладывает новую стройку (карточка 034; раньше было 6).
      * Меньше интервал — быстрее растут постройки и заметнее жизнь Зоны за короткую сессию.
@@ -170,14 +170,14 @@ public final class KordonBalance {
      * у Большой земли и не отправляет деньги с курьерами — иначе касса за считанные дни проедалась в ноль
      * и торговец не мог заплатить за артефакт.
      */
-    public static final long TRADER_CASH_RESERVE = 6000;
+    public static final long TRADER_CASH_RESERVE = 48000;
     /**
      * Приток наличных торговцам Кордона с Большой земли (руб. в день): выручка за вывезенный за Периметр товар.
      * Деньги приходят в Зону извне и проводятся через учёт ({@link Ledger#moneyMinted}). Это и есть «приток от
      * экспорта на Большую землю»: без него касса к 4-му дню проедалась в ноль, и торговец не мог заплатить
      * игроку за артефакт.
      */
-    public static final long TRADER_MAINLAND_INCOME = 3000;
+    public static final long TRADER_MAINLAND_INCOME = 24000;
 
     /**
      * Сколько денег нужно торговцу Кордона на старте: цена {@link #TRADER_ARTIFACTS_MIN} артефактов уровня 2
@@ -215,11 +215,11 @@ public final class KordonBalance {
     /** Сколько штук просят за один заказ на принос. */
     public static final int CONTRACT_FETCH_MAX_QTY = 2;
     /** Награды контрактов, выдаваемых не за товар (руб.) и их случайный разброс. */
-    public static final long REWARD_ESCORT = 1500, REWARD_CAPTURE = 2500;
-    public static final int REWARD_ESCORT_SPREAD = 500, REWARD_CAPTURE_SPREAD = 700;
+    public static final long REWARD_ESCORT = 12000, REWARD_CAPTURE = 20000;
+    public static final int REWARD_ESCORT_SPREAD = 4000, REWARD_CAPTURE_SPREAD = 5600;
     /** Награда военным за зачистку логова у дороги: база плюс доля силы логова. */
-    public static final long REWARD_MILITARY_LAIR_BASE = 800;
-    public static final double REWARD_MILITARY_LAIR_PER_STRENGTH = 30;
+    public static final long REWARD_MILITARY_LAIR_BASE = 6400;
+    public static final double REWARD_MILITARY_LAIR_PER_STRENGTH = 240;
     /** Срок исполнения контрактов Кордона (дней). */
     public static final int CONTRACT_FETCH_DAYS = 20, CONTRACT_ESCORT_DAYS = 12, CONTRACT_CAPTURE_DAYS = 20;
     /** Требуемая для NPC-исполнителя численность заказчика по типам контрактов. */
@@ -270,7 +270,7 @@ public final class KordonBalance {
     /** Требуемая готовность Одиночек для попытки захвата элеватора. */
     public static final double LONER_CAPTURE_READINESS = 0.5;
     /** Сколько денег на человека нужно в кассе, чтобы вылазка вообще закладывалась. */
-    public static final long RAID_CASH_PER_MEMBER = 5;
+    public static final long RAID_CASH_PER_MEMBER = 40;
 
     // ====================================================================================
     //  Мозги группировок Кордона (FactionBrain)

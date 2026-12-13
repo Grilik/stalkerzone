@@ -23,13 +23,13 @@ import java.util.Random;
  */
 public final class Logistics {
     /** Жалованье бойца гарнизона, руб. в день. */
-    public static final int WAGE = 4;
+    public static final int WAGE = 32;
     /** На сколько дней точка держит запас. */
     static final int STOCK_DAYS = 8;
     /** Оборонный грант учёным на содержание армии по контракту (руб. в день, приходит в бункер учёных). */
-    public static final int DEFENSE_GRANT = 300;
+    public static final int DEFENSE_GRANT = 2400;
     /** Мировые цены Большой земли на КПП. */
-    static final int MAIN_AMMO = 12, MAIN_GEAR = 280, MAIN_MEDS = 45, MAIN_RECRUIT = 400;
+    static final int MAIN_AMMO = 96, MAIN_GEAR = 2240, MAIN_MEDS = 360, MAIN_RECRUIT = 3200;
 
     public final List<Convoy> convoys = new ArrayList<>();
     /** Конвои, развёрнутые по дороге (добавляются после обхода списка). */
@@ -158,7 +158,7 @@ public final class Logistics {
             if (bandits && r.nextDouble() < 0.45 || !bandits && to == null) to = g;
         }
         Stock loot = new Stock();
-        Stock.moveMoney(n.depot, loot, Math.min(n.depot.money, 40L * k));
+        Stock.moveMoney(n.depot, loot, Math.min(n.depot.money, 320L * k));
         Stock.move(n.depot, loot, Good.AMMO, 20 * k);
         Stock.move(n.depot, loot, Good.AMMO_PRO, 12 * k);
         Stock.move(n.depot, loot, Good.GEAR_PRO, k / 2);
@@ -219,7 +219,7 @@ public final class Logistics {
             lab.depot.money += DEFENSE_GRANT;
             s.ledger.moneyMinted += DEFENSE_GRANT;
         }
-        if (lab.owner == sci.id && lab.depot.money > 4000) Stock.moveMoney(lab.depot, sci.stock, lab.depot.money - 4000);
+        if (lab.owner == sci.id && lab.depot.money > 32000) Stock.moveMoney(lab.depot, sci.stock, lab.depot.money - 32000);
         if (s.day < contractNextDay) return;
         contractNextDay = s.day + 7;
         // обязательства армии: держать полевые базы на дороге к учёным
@@ -231,7 +231,7 @@ public final class Logistics {
         }
         contractDuty = bases == 0 ? 1 : (double) held / bases;
         if (!contractActive) {
-            if (sci.stock.money >= 3500 && held > 0) {
+            if (sci.stock.money >= 28000 && held > 0) {
                 contractActive = true;
                 contractMissedRow = 0;
                 s.log("Учёные возобновили контракт с армией");
@@ -256,7 +256,7 @@ public final class Logistics {
         Stock.move(sci.stock, pay, Good.MATERIALS, Math.min(20, sci.stock.get(Good.MATERIALS) - sci.targetOf(Good.MATERIALS)));
         long value = pay.money;
         for (Good g : Good.ALL) value += (long) pay.get(g) * g.base;
-        if (value < 300) {
+        if (value < 2400) {
             contractMissed++;
             contractMissedRow++;
             m.unity = Math.max(0, m.unity - 0.04);
@@ -315,7 +315,7 @@ public final class Logistics {
     private void mainland(Simulation s, Faction m, Random r) {
         if (s.nodes.get(m.baseNode).owner != m.id) return;
         Stock st = m.stock;
-        long reserve = m.members * 8L + (long) outside(s, m) * WAGE * STOCK_DAYS;
+        long reserve = m.members * 64L + (long) outside(s, m) * WAGE * STOCK_DAYS;
         long budget = st.money - reserve;
         if (budget <= 0) return;
         // патроны и снаряжение армия получает только через учёных (глобальный рынок им недоступен);
@@ -361,7 +361,7 @@ public final class Logistics {
             if (f.members < 5 || f.fanatic || f.isService() || s.nodes.get(f.baseNode).owner != f.id) continue;
             Node base = s.nodes.get(f.baseNode);
             if (f.name.equals("Долг") && base.trader) {
-                long fee = Math.min(500, base.market.money / 40);
+                long fee = Math.min(4000, base.market.money / 40);
                 if (fee > 0) {
                     Stock.moveMoney(base.market, f.stock, fee);
                     dutyProtection += fee;
@@ -372,8 +372,8 @@ public final class Logistics {
                 // контрабанда: продажные прапорщики армии сбывают Свободе излишки со складов по цене Большой земли с наценкой
                 Faction m = s.military();
                 if (m == null || m.members < 5) continue;
-                long budget = Math.min(f.stock.money - f.members * 15L, 1200);
-                if (budget < 200) continue;
+                long budget = Math.min(f.stock.money - f.members * 120L, 9600);
+                if (budget < 1600) continue;
                 long spent = 0;
                 // заводское: Свобода вооружает им свои ударные группы
                 for (Good g : new Good[] {Good.AMMO_PRO, Good.GEAR_PRO}) {
@@ -406,8 +406,8 @@ public final class Logistics {
         if (victim == null) return;
         Faction o = s.factions.get(victim.owner);
         Stock from = victim.id == o.baseNode ? o.stock : victim.depot;
-        long take = Math.min(from.money / 10, 600);
-        if (take < 50) return;
+        long take = Math.min(from.money / 10, 4800);
+        if (take < 400) return;
         int[] route = s.route(b, victim.id, b.baseNode, r);
         Convoy c = new Convoy(b.id, Convoy.Kind.TRIBUTE, route, Math.min(4, Math.max(1, b.members / 12)));
         Stock.moveMoney(from, c.cargo, take);
@@ -492,9 +492,9 @@ public final class Logistics {
             if (need > 0 && can > 0) Stock.move(st, c.cargo, g, Math.min(need, can));
         }
         long needCash = (long) garrison(s, f, pick) * WAGE * STOCK_DAYS - pick.depot.money;
-        long canCash = st.money - f.members * 6L;
+        long canCash = st.money - f.members * 48L;
         if (needCash > 0 && canCash > 0) Stock.moveMoney(st, c.cargo, Math.min(needCash, canCash));
-        if (c.value() < 60) { unloadTo(s, c, f.stock); return; }
+        if (c.value() < 480) { unloadTo(s, c, f.stock); return; }
         // с КПП вместе с грузом едут бойцы пополнения
         if (f.military && fieldBase(s, pick)) c.troops = Math.min(4, Math.max(0, f.members / 20));
         launch(s, c);
@@ -518,8 +518,8 @@ public final class Logistics {
                 if (extra > (g == Good.ARTIFACT ? 0 : 10)) Stock.move(d, c.cargo, g, extra);
             }
             long keepCash = (long) gar * WAGE * (far ? 4L : field ? STOCK_DAYS : STOCK_DAYS * 2L);
-            if (d.money - keepCash > 100) Stock.moveMoney(d, c.cargo, d.money - keepCash);
-            if (c.value() < (far ? 80 : field ? 150 : 400)) { unloadTo(s, c, d); continue; }
+            if (d.money - keepCash > 800) Stock.moveMoney(d, c.cargo, d.money - keepCash);
+            if (c.value() < (far ? 640 : field ? 1200 : 3200)) { unloadTo(s, c, d); continue; }
             launch(s, c);
         }
     }

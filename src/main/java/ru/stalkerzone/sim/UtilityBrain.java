@@ -55,7 +55,7 @@ public final class UtilityBrain implements FactionBrain {
 
         double[] score = new double[Goal.values().length];
         score[Goal.FORTIFY.ordinal()] = (1 - Math.min(1, ready)) * (0.7 + d.prudence) + (f.members < 0.6 * avg ? 0.25 : 0);
-        score[Goal.TRADE.ordinal()] = d.mercantile * (0.55 + (f.stock.money < f.members * 40L ? 0.35 : 0));
+        score[Goal.TRADE.ordinal()] = d.mercantile * (0.55 + (f.stock.money < f.members * 320L ? 0.35 : 0));
         score[Goal.EXPAND.ordinal()] = d.expansion * (0.35 + 0.4 * f.aggression) * Math.min(1, ready);
         score[Goal.REVENGE.ordinal()] = grudgeMax > 0.8 ? d.vengeance * (0.5 + 0.5 * Math.min(2, grudgeMax)) : 0;
         score[Goal.CLEANSE.ordinal()] = hasCleanseTargets(sim, f) ? d.orderZeal * 0.8 * Math.min(1, ready) : 0;
@@ -164,14 +164,14 @@ public final class UtilityBrain implements FactionBrain {
             want[i] = deficit;
             wantValue += (long) deficit * g.base;
         }
-        boolean worthSelling = sellValue >= 500;
-        boolean worthBuying = wantValue >= 300 && s.money >= 300 + (f.fanatic ? 0 : m * 15L);
+        boolean worthSelling = sellValue >= 4000;
+        boolean worthBuying = wantValue >= 2400 && s.money >= 2400 + (f.fanatic ? 0 : m * 120L);
         if (!worthSelling && !worthBuying) return null;
 
         int guards = Math.min(6, Math.max(1, m / 10));
         // казна держит резерв на жалованье и войну: на закупки уходит то, что сверх него
-        long reserve = f.fanatic ? 0 : m * 15L;
-        long budget = (long) Math.min(Math.max(0, s.money - reserve) * 0.85, wantValue * 1.4 + 200);
+        long reserve = f.fanatic ? 0 : m * 120L;
+        long budget = (long) Math.min(Math.max(0, s.money - reserve) * 0.85, wantValue * 1.4 + 1600);
         int hub = chooseHub(sim, f, sell, want, guards, sellValue + budget);
         if (hub < 0) return null;
         return new Command.Trade(hub, sell, want, guards, budget);
@@ -242,7 +242,7 @@ public final class UtilityBrain implements FactionBrain {
         boolean resist = f.goal == Goal.RESIST;
         if (f.phaseDays < (resist ? 3 : 8 + 12 * d.prudence)) return null;
         if (sim.readiness(f) < (resist ? 0.6 : 0.7 + 0.3 * d.prudence)) return null;
-        if (f.stock.money < f.members * 15L) return null;
+        if (f.stock.money < f.members * 120L) return null;
         if (rng.nextDouble() >= (resist ? 0.3 : f.aggression * 0.15 * mult)) return null;
         int node = chooseTarget(sim, f, rng);
         return node < 0 ? null : new Command.Attack(node);

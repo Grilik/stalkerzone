@@ -21,7 +21,7 @@ public class SaveResetTest {
     }
 
     public static void main(String[] a) {
-        ck(Simulation.SAVE_VERSION == 29, "SAVE_VERSION = 29");
+        ck(Simulation.SAVE_VERSION == 30, "SAVE_VERSION = 30");
         Simulation s = Scenarios.create("kordon", 7);
         for (int d = 0; d < 10; d++) s.step();
         String data = s.save();
@@ -54,10 +54,17 @@ public class SaveResetTest {
         Simulation rs = Simulation.load(withVersion(data, 28));
         ck(rs.resetFromVersion == 28 && rs.day == 0, "версия 28 на Кордоне: пересоздана, resetFromVersion = 28");
 
+        // А58 (v30): единая шкала денег ×8 — прежний Кордон начинается заново с тем же сидом
+        Simulation ms = Simulation.load(withVersion(data, 29));
+        ck(ms.resetFromVersion == 29 && ms.day == 0, "версия 29 на Кордоне: пересоздана, resetFromVersion = 29");
+
         Simulation z = Scenarios.create("zone", 3);
         for (int d = 0; d < 3; d++) z.step();
         Simulation zr = Simulation.load(withVersion(z.save(), 11));
         ck(zr.resetFromVersion == 11 && zr.day == 0, "версия 11 в Зоне: пересоздана, resetFromVersion = 11");
+        // А58 (v30): единая шкала денег — Зона тоже пересоздаётся (цены рынка не мигрируются)
+        Simulation zm = Simulation.load(withVersion(z.save(), 29));
+        ck(zm.resetFromVersion == 29 && zm.day == 0, "версия 29 в Зоне: пересоздана, resetFromVersion = 29");
         Simulation zs = Simulation.load(z.save());
         ck(zs.resetFromVersion == -1 && zs.day == 3, "Зона своей версии: без сброса");
 

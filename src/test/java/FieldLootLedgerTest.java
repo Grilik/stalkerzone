@@ -65,6 +65,7 @@ public class FieldLootLedgerTest {
     s.step(30);
     PersonRegistry reg = s.people.registry;
     Faction f = s.factions.get(ZoneScenario.DUTY);
+    ensureKitAnon(s, reg, f);
     long exp0 = sum(s.ledger.exported), imp0 = sum(s.ledger.imported), des0 = sum(s.ledger.destroyed);
     long[] sys0 = systemTotal(s);
     int field0 = reg.fieldLoot.size();
@@ -305,4 +306,23 @@ public class FieldLootLedgerTest {
 
   static long stockSum(Stock st) { long n = 0; for (Good g : Good.ALL) n += st.get(g); return n; }
   static long sum(long[] a) { long n = 0; for (long v : a) n += v; return n; }
+
+  /** А58: рядовой с личным набором для проверки гибели. После смены шкалы последние анонимные записи
+   *  могут оказаться учётной добивкой (набор пуст) — оформляем реальное прибытие через birthAnonymous,
+   *  пополняя склад через учёт; все проверки гибели сохраняются. */
+  static void ensureKitAnon(Simulation s, PersonRegistry reg, Faction f) {
+    PersonRegistry.Record last = null;
+    for (PersonRegistry.Record r : reg.records)
+      if (r.alive() && r.personRef < 0 && r.faction == f.id && (last == null || r.personId > last.personId)) last = r;
+    long kit = 0;
+    if (last != null) for (long v : last.goods) kit += v;
+    if (kit > 0) return;
+    if (f.stock.get(Good.AMMO) < 2) { f.stock.add(Good.AMMO, 2); s.ledger.created[Good.AMMO.ordinal()] += 2; }
+    f.members++;
+    try {
+      java.lang.reflect.Method ba = PersonRegistry.class.getDeclaredMethod("birthAnonymous", Simulation.class, Faction.class, int.class);
+      ba.setAccessible(true);
+      ba.invoke(reg, s, f, 1);
+    } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+  }
 }

@@ -242,7 +242,7 @@ public final class PersonRegistry {
 
     /** К13: стартовые деньги именного — детерминированно от (seed, id, joined), всё это в сохранении. */
     private static void seedMoney(Simulation s, Record r, Person p) {
-        r.money = new Random(s.seed * 1_000_003L + p.id * 31L + p.joined).nextInt(40);
+        r.money = new Random(s.seed * 1_000_003L + p.id * 31L + p.joined).nextInt(320);
     }
 
     /**

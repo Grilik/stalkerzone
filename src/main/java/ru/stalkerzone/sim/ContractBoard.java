@@ -216,7 +216,7 @@ public final class ContractBoard {
             }
             Lab next = s.labs.nextTarget(s);
             if (next != null && !has(Contract.Type.LAB_DATA, sci.id, -1) && r.nextDouble() < 0.2) {
-                long fund = Math.min(sci.stock.money / 2, 1500L * next.tier);
+                long fund = Math.min(sci.stock.money / 2, 12000L * next.tier);
                 Contract c = issue(s, Contract.Type.LAB_DATA, sci.id, fund, 60, Math.min(5, next.tier + 1));
                 if (c != null) { c.node = sci.baseNode; c.lab = next.id; c.bonus = 0; c.qty = 1; }
             }
@@ -238,7 +238,7 @@ public final class ContractBoard {
             for (Lair l : s.lairs) {
                 if (l.strength < 22 || s.minDistFromOwned(f, l.node) > 1) continue;
                 if (anyLairContract(l.node) || r.nextDouble() > 0.05 * (f.doctrine.orderZeal + 0.3)) continue;
-                long reward = 700 + (long) (l.strength * 35) + (l.lab ? 900 : 0);
+                long reward = 5600 + (long) (l.strength * 280) + (l.lab ? 7200 : 0);
                 Contract c = issue(s, Contract.Type.CLEAR_LAIR, f.id, reward, 25, l.strength > 60 ? 4 : l.strength > 40 ? 3 : 2);
                 if (c != null) c.node = l.node;
                 break;
@@ -300,7 +300,7 @@ public final class ContractBoard {
             Lair l3 = s.lairAt(KordonScenario.DUMP_FOREST);
             if (l3 != null && l3.strength >= KordonBalance.CONTRACT_LAIR_MIN_STRENGTH
                     && !anyLairContract(KordonScenario.DUMP_FOREST)) {
-                long reward = 700 + (long) (l3.strength * 35);
+                long reward = 5600 + (long) (l3.strength * 280);
                 Contract c = issueCash(s, Contract.Type.CLEAR_LAIR, loners.id, reward, 25,
                         l3.strength > 60 ? 4 : l3.strength > 40 ? 3 : 2);
                 if (c != null) c.node = KordonScenario.DUMP_FOREST;
@@ -364,7 +364,7 @@ public final class ContractBoard {
         if (loners != null && s.nodes.size() > 5 && s.nodes.get(5).owner == ZoneScenario.BANDITS
                 && loners.members >= KordonBalance.CONTRACT_MIN_LONERS && openCount() < MAX_OPEN
                 && !has(Contract.Type.SCOUT, loners.id, 5) && r.nextDouble() < 0.15) {
-            Contract c = issueCash(s, Contract.Type.SCOUT, loners.id, 450, 20, KordonBalance.CONTRACT_DIFFICULTY);
+            Contract c = issueCash(s, Contract.Type.SCOUT, loners.id, 3600, 20, KordonBalance.CONTRACT_DIFFICULTY);
             if (c != null) c.node = 5;
         }
     }
@@ -434,7 +434,7 @@ public final class ContractBoard {
 
     /** Встреча лидеров: хозяин нанимает охрану, враг заказывает засаду. */
     void meetingContracts(Simulation s, Politics.Meeting m, Random r) {
-        Contract g = issue(s, Contract.Type.GUARD_MEETING, m.host, 1200 + r.nextInt(600), m.day - s.day, 3);
+        Contract g = issue(s, Contract.Type.GUARD_MEETING, m.host, 9600 + r.nextInt(4800), m.day - s.day, 3);
         if (g != null) g.node = m.venue;
         if (g != null) g.deadline = m.day;
         Faction h = s.politics.ambusher(s, m);
@@ -442,7 +442,7 @@ public final class ContractBoard {
         // поэтому засаду заказывает враждебная хозяину группировка и издалека
         if (h == null && Scenarios.isKordon(s.scenario)) h = kordonAmbusher(s, m);
         if (h != null) {
-            long reward = 2000 + r.nextInt(1000);
+            long reward = 16000 + r.nextInt(8000);
             // v17 (карточка 021): на Кордоне засаду на встречу заказчик оплачивает только из кассы;
             // нет денег — контракт не выставляется. В полной Зоне остаётся выдача товаром (issue).
             Contract a = Scenarios.isKordon(s.scenario)

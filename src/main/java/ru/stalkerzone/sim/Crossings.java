@@ -13,7 +13,7 @@ public final class Crossings {
     private Crossings() {}
 
     /** Базовая пошлина за проход через мост для чужих, руб. */
-    public static final long BASE_TOLL = 120;
+    public static final long BASE_TOLL = 960;
     /** Скидка за пункт положительной репутации. */
     public static final double REP_DISCOUNT = 0.005;
     /** Скидка за звание (0..4). */
@@ -55,7 +55,7 @@ public final class Crossings {
     /** Цена пошлины в днях пути: бедным дороже, богатым дешевле. */
     public static double tollDays(Faction f, long toll) {
         if (toll <= 0) return 0;
-        long reserve = (long) f.members * 8 + 200;
+        long reserve = (long) f.members * 64 + 1600;
         long spare = Math.max(0, f.stock.money - reserve);
         double afford = Math.min(1.0, spare / (double) Math.max(1, reserve));
         return TOLL_PER_RUB * toll * (1.0 + TOLL_POOR * (1.0 - afford));
