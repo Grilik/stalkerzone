@@ -2,7 +2,7 @@
  "meta": {
   "version": 2,
   "created": "2026-11-18T21:35:31.064074",
-  "updated": "2026-12-12T13:10:32+03:00",
+  "updated": "2026-12-13T13:15:54+03:00",
   "source_files": [
    "docs/requirements.json",
    "docs/roadmap.md",
@@ -5336,6 +5336,61 @@
    "pr_number": null,
    "notes": "11.12 Штаб: спека docs/spec/loot-and-turnover.md (проект, доли требуют утверждения пользователя). Карточка: docs/tasks/А57-artifact-turnover.md",
    "updated": "2026-12-12T10:31:39+03:00"
+  },
+  {
+   "id": "А58",
+   "type": "task",
+   "title": "Единая шкала денег: множитель ×8 ко всем константам; тест на соотношения",
+   "assignee": "агент",
+   "status": "PLANNED",
+   "linked_requirements": [],
+   "depends_on": [],
+   "pr_number": null,
+   "notes": "13.12 Штаб: спека docs/spec/loot-and-turnover.md (утверждена). Карточка: docs/tasks/А58-economy-scale.md",
+   "updated": "2026-12-13T13:15:54+03:00"
+  },
+  {
+   "id": "А59",
+   "type": "task",
+   "title": "Спреды Anomaly по ролям торговцев; износ прочность^2,25",
+   "assignee": "агент",
+   "status": "PLANNED",
+   "linked_requirements": [],
+   "depends_on": [
+    "А58"
+   ],
+   "pr_number": null,
+   "notes": "13.12 Штаб: спека docs/spec/loot-and-turnover.md (утверждена). Карточка: docs/tasks/А59-trade-spreads.md",
+   "updated": "2026-12-13T13:15:54+03:00"
+  },
+  {
+   "id": "А60",
+   "type": "task",
+   "title": "Хранение: схроны, шкафчики, платное хранение; раскрытие по источнику",
+   "assignee": "агент",
+   "status": "PLANNED",
+   "linked_requirements": [],
+   "depends_on": [
+    "А59"
+   ],
+   "pr_number": null,
+   "notes": "13.12 Штаб: спека docs/spec/loot-and-turnover.md (утверждена). Карточка: docs/tasks/А60-storage.md",
+   "updated": "2026-12-13T13:15:54+03:00"
+  },
+  {
+   "id": "А61",
+   "type": "task",
+   "title": "Ворота Зоны: все 24 потока через Южный блокпост",
+   "assignee": "агент",
+   "status": "PLANNED",
+   "linked_requirements": [],
+   "depends_on": [
+    "А58",
+    "А59"
+   ],
+   "pr_number": null,
+   "notes": "13.12 Штаб: спека docs/spec/loot-and-turnover.md (утверждена). Карточка: docs/tasks/А61-gates.md",
+   "updated": "2026-12-13T13:15:54+03:00"
   }
  ]
 }
