@@ -1,8 +1,8 @@
 # Выжимка: А58
 
-Читать ТОЛЬКО этот файл. Вывод сборки и тестов — в файл, в контекст хвост 5 строк. Файлы и правки — пакетом.
+Читать ТОЛЬКО этот файл. Репозиторий целиком не читать. Вывод сборки и тестов — в файл, в контекст хвост 5 строк. Файлы и правки — пакетом.
 
-## Карточка
+## Карточка (источник объёма)
 
 # А58. Единая шкала денег: множитель ×8
 
@@ -16,7 +16,13 @@
    MATERIALS 30→240, PROTO 560→4480, AMMO_PRO 38→270, GEAR_PRO 800→6860.
    Порядок enum не менять, SAVE_VERSION не поднимать (цены в сохранение не входят — проверить).
 1. Умножить все денежные константы на 8: WAGE 4→32, JOIN_FEE 30→240, DEFENSE_GRANT 300→2400, MAIN_* 12/280/45/400→96/2240/360/3200, TRADER_CASH_RESERVE 6000→48000, TRADER_MAINLAND_INCOME 3000→24000, BANDIT_START_MONEY 20000→160000, кассы деревни 5000/4000→40000/32000, зона 20000→160000.
-2. Награды контрактов: новичок 800–2500, середина 4000–12000, сложные 20000–60000 (по канону Anomaly).
+2. Денежные константы ×8, полный список: WAGE 4→32, JOIN_FEE 30→240, взнос без шлюза 120→960,
+   BUILDER_WAGE 12→96, DEFENSE_GRANT 300→2400, MAIN_AMMO/GEAR/MEDS/RECRUIT 12/280/45/400→96/2240/360/3200,
+   TRADER_CASH_RESERVE 6000→48000, TRADER_MAINLAND_INCOME 3000→24000, BANDIT_START_MONEY 20000→160000,
+   REWARD_ESCORT 1500→12000 (spread 500→4000), REWARD_CAPTURE 2500→20000 (spread 700→5600),
+   REWARD_MILITARY_LAIR_BASE 800→6400 и per-strength 30→240, RAID_CASH_PER_MEMBER 5→40,
+   Labs grant 1200×tier→9600×tier, касса деревни 5000→40000 и кошель 4000→32000, касса торговца zone 20000→160000.
+   HOMELAND_MATERIALS_PER_MEMBER — это товар, не деньги: не трогать.
 3. Тест проверяет соотношения, не абсолюты:
    - **жалованье / денежная нужда ≥ 10%**, где денежная нужда = ремонт 150 + ночлег 80 = 230 ₽/день
      (еда, патроны, медицина гарнизону идут в натуре со склада, в денежную нужду не входят);
@@ -78,6 +84,7 @@
 - хранение/стоимость ≤ 10%/сутки
 
 
+
 ## Good: товары и базовые цены
 ```java
     FOOD("Еда", 20, true),
@@ -115,20 +122,22 @@
     static final int MAIN_AMMO = 12, MAIN_GEAR = 280, MAIN_MEDS = 45, MAIN_RECRUIT = 400;
 ```
 
-## People
+## People: взносы
 ```java
-    public static final int ROSTER_MAX = 14;
     public static double ARRIVALS_PER_DAY = 2.4;
-    public static final class Walker {
-    static final String[] FIRST = {"Сергей", "Андрей", "Дмитрий", "Алексей", "Иван", "Николай", "Виктор", "Павел", "Олег",
-    static final String[] LAST = {"Петренко", "Коваленко", "Бондарь", "Шевчук", "Ткаченко", "Мельник", "Кравец", "Лысенко",
-    static final String[] NICK = {"Волк", "Шустрый", "Хмурый", "Болотник", "Шрам", "Клык", "Сыч", "Борода", "Тихий",
-    private static final String[][] LEADERS = {
         double mean = People.ARRIVALS_PER_DAY * factor * (1 + 0.35 * Math.sin(s.day / 37.0));
         long fee = s.gatewayNode > 0 ? KordonBalance.JOIN_FEE : 120;
         if (!room || f.stock.money < fee || !f.takesNewcomers || f.members < 1) {
         f.stock.money -= fee;
         s.ledger.moneyBurned += fee;
+```
+
+## Labs: грант за данные
+```java
+        long grant = 1200L * l.tier;
+        f.stock.money += grant;
+        s.ledger.moneyMinted += grant;
+        s.log("«" + f.name + "» добыли данные в «" + l.name + "» (" + l.recoveredCount() + "/" + l.parts + ") и продали учёным за " + grant + " руб.");
 ```
 
 ## Simulation: стройка
@@ -147,13 +156,13 @@
         best.workNeed = UP_WORK[target];
 ```
 
-## Кассы сценариев
+## Кассы Кордона
 ```java
         villageBase.stock.money = 5000;
         villageBase.purse.money = 4000;
 ```
 
-## ZoneScenario
+## Кассы Зоны
 ```java
             n.market.money = 20000;
 ```
@@ -161,10 +170,10 @@
 ## Правила
 - Границы: sim/* и плоские src/test/java/*Test.java.
 - Тест до работы (красный), затем реализация.
-- Good.base ← prices.json обязательно; порядок enum не менять.
+- Good.base ← prices.json обязательно; порядок enum не менять; SAVE_VERSION не поднимать.
 - Денежные константы ×8; пороги в единицах товара не двигать.
-- Рублёвые абсолюты в тестах пересчитать (мандат), товарные пороги — нет.
-- А59/А60/А61/А55 не трогать.
+- Рублёвые абсолюты в тестах пересчитать по мандату и перечислить в отчёте; товарные пороги — нет.
+- Хранение не трогать (А60), спреды не трогать (А59), А60/А61/А55 не трогать.
 - ЭСКАЛАЦИЯ ОБЯЗАТЕЛЬНА при конфликте с товарными порогами: стоп и отчёт с числами.
 - Проверки: git-bash в PATH; simtest *> test.log, хвост; ворота реестра.
 - Коммит, push; PR создаёт пользователь. Отчёт: объём, проверки, отступления.

@@ -1,7 +1,7 @@
 # А61. Ворота Зоны: все потоки через Южный блокпост
 
 Автор: штаб, 13.12 · **Зависит от:** А58, А59 · **Спека:** `docs/spec/loot-and-turnover.md` §4
-**Тест:** `src/test/java/ZoneGateTest.java` (плоско)
+**Тест:** `src/test/java/ZoneZoneGateTest.java` (плоско)
 **Файлы:** `sim/Logistics.java`, `sim/People.java`, `sim/GlobalMarket.java`, `sim/NeutralBase.java`, `sim/ContractBoard.java`, `sim/Ledger.java`
 
 ## Что сделать
